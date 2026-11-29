@@ -271,7 +271,7 @@ namespace Math
         return OutConfig;
     }
 
-    bool RaycastAABB(Extents3D bbExtents, const Ray &ray, FVec3 &OutPoint)
+    bool RaycastAABB(const Extents3D& bbExtents, const Ray &ray, FVec3 &OutPoint)
     {
         // Основано на реализации быстрого пересечения лучей и прямоугольников Graphics Gems.
         bool inside = true;
@@ -335,7 +335,7 @@ namespace Math
         return true;
     }
 
-    bool RaycastOrientedExtents(Extents3D bbExtents, const Matrix4D &model, const Ray &ray, f32 &OutDistance)
+    bool RaycastOrientedExtents(const Extents3D& bbExtents, const Matrix4D &model, const Ray &ray, f32 &OutDistance)
     {
         auto inv = Matrix4D::MakeInverse(model);
 
