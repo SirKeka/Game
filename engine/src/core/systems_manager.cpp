@@ -10,7 +10,7 @@
 
 #include "renderer/rendering_system.h"
 
-#include "systems/camera_system.hpp"
+#include "systems/camera_system.h"
 #include "systems/geometry_system.h"
 #include "systems/job_system.h"
 #include "systems/light_system.h"
