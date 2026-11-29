@@ -2,11 +2,12 @@
 
 #include "defines.h"
 
-template<typename T> struct Vector3D;
+template<typename T> class Vector3D;
 
-struct Matrix3D
+class Matrix3D
 {
-	union{
+public:
+	union {
 		f32 data[16];
 		f32 n[4][4];
 	};
