@@ -7,7 +7,7 @@
 #include "resources/debug/debug_box3d.h"
 #include "resources/debug/debug_line3d.h"
 #include "renderer/renderer_types.h"
-#include "systems/camera_system.hpp"
+#include "systems/camera_system.h"
 #include "systems/light_system.h"
 #include "systems/resource_system.h"
 #include "utils/sort.h"
