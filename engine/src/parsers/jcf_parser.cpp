@@ -799,25 +799,133 @@ bool jcf_parser::TreeFromString(MString& source, jcf_tree &OutTree)
 
     // Создайте парсер для использования.
     jcf_parser parser;
-    bool result = true;
 
     // Начните токенизацию.
     if (!parser.Tokenize(source)) {
         MERROR("Не удалось выполнить токенизацию. Подробности см. в журналах.");
-        result = false;
-        goto kson_tree_from_string_parser_cleanup;
+        TreeCleanup(OutTree);
+        return false;
     }
 
     // Выполните разбор токенов.
     if (!parser.Parse(OutTree)) {
         MERROR("Не удалось выполнить синтаксический разбор. Подробности см. в журналах.");
-        result = false;
-        goto kson_tree_from_string_parser_cleanup;
+        TreeCleanup(OutTree);
+        return false;
     }
 
-kson_tree_from_string_parser_cleanup:
-    if (!result && OutTree.root.properties) {
-        TreeCleanup(OutTree);
+    return true;
+}
+
+static void WriteSpaces(MString* OutSource, u32& position, u16 count) {
+    if (OutSource) {
+        MString& os = *OutSource;
+        for (u32 s = 0; s < count; ++s) {
+            os[position] = ' ';
+            position++;
+        }
+    } else {
+        position += count;
     }
-    return result;
+}
+
+static void WriteString(MString* OutSource, u32& position, const MString& str) {
+    u32 len = str.Size();
+    if (OutSource) {
+        MString& os = *OutSource;
+        for (u32 s = 0; s < len; ++s) {
+            os[position] = str[s];
+            position++;
+        }
+    } else {
+        position += len;
+    }
+}
+
+static void JcfTreeObjectToString(const jcf_object& obj, MString* OutSource, u32& position, i16 IndentLevel, u8 IndentSpaces) 
+{
+    IndentLevel++;
+
+    if (obj.properties) {
+        u32 PropCount = PArrayLength(obj.properties);
+        for (u32 i = 0; i < PropCount; ++i) {
+            jcf_property* p = &obj.properties[i];
+            // Добавьте отступ.
+            WriteSpaces(OutSource, position, IndentLevel * IndentSpaces);
+
+            // Если указано имя, значит, определяется свойство. В противном случае — элемент массива.
+            if (p->name) {
+                // Запишите имя, затем пробел, знак «=» и еще один пробел.
+                WriteString(OutSource, position, p->name);
+                WriteSpaces(OutSource, position, 1);
+                WriteString(OutSource, position, "=");
+                WriteSpaces(OutSource, position, 1);
+            }
+
+            // Запишите значение.
+            switch (p->type) {
+                case jcf_property_type::OBJECT:
+                case jcf_property_type::ARRAY: {
+                    // Добавьте открывающий/закрывающий символ и символ новой строки в зависимости от типа.
+                    const char* opener = p->type == jcf_property_type::OBJECT ? "{\n" : "[\n";
+                    const char* closer = p->type == jcf_property_type::OBJECT ? "}\n" : "]\n";
+                    WriteString(OutSource, position, opener);
+
+                    JcfTreeObjectToString(p->value.o, OutSource, position, IndentLevel, IndentSpaces);
+
+                    // Добавьте отступ перед закрывающим символом.
+                    WriteSpaces(OutSource, position, IndentLevel * IndentSpaces);
+                    WriteString(OutSource, position, closer);
+                } break;
+                case jcf_property_type::STRING: {
+                    if (p->value.s) {
+                        // Заключите строку в кавычки и добавьте после нее символ новой строки.
+                        WriteString(OutSource, position, "\"");
+                        WriteString(OutSource, position, *p->value.s);
+                        WriteString(OutSource, position, "\"\n");
+                    } else {
+                        // Запишите пустую строку.
+                        WriteString(OutSource, position, "\"\"\n");
+                    }
+                } break;
+                case jcf_property_type::BOOLEAN: {
+                    WriteString(OutSource, position, p->value.b ? "true" : "false");
+                    WriteString(OutSource, position, "\n");
+                } break;
+                case jcf_property_type::INT: {
+                    char buffer[30] = {0};
+                    MString::Append(buffer, "", p->value.i);
+                    WriteString(OutSource, position, buffer);
+                    WriteString(OutSource, position, "\n");
+                } break;
+                case jcf_property_type::FLOAT: {
+                    char buffer[30] = {0};
+                    MString::Append(buffer, "", p->value.f);
+                    WriteString(OutSource, position, buffer);
+                    WriteString(OutSource, position, "\n");
+                } break;
+                default:
+                case jcf_property_type::UNKNOWN: {
+                    MWARN("В JcfTreeObjectCleanup встретился неизвестный тип свойства.");
+                } break;
+            }
+        }
+    }
+}
+
+MString jcf_parser::TreeToString(jcf_tree &tree)
+{
+    if (!tree.root.properties) {
+        return nullptr;
+    }
+
+    u32 length = 0;
+    
+    JcfTreeObjectToString(tree.root, nullptr, length, -1, 4);
+    MString OutString { length }; // length + 1
+
+    length = 0;
+    JcfTreeObjectToString(tree.root, &OutString, length, -1, 4);
+
+    return OutString;
 }
