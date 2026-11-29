@@ -135,7 +135,7 @@ public:
     /// @brief Принимает переданный jcf_tree и записывает его в строку в формате jcf.
     /// @param tree Указатель на используемый jcf_tree.
     /// @return true в случае успеха, иначе false
-    const char* TreeToString(jcf_tree& tree);
+    MString TreeToString(jcf_tree& tree);
 
     /// @brief Выполняет операции по очистке указанного дерева, освобождая занимаемые им память и ресурсы.
     /// @param tree Указатель на дерево, подлежащее очистке.
