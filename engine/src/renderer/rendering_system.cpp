@@ -10,7 +10,7 @@
 #include "systems/texture_system.h"
 #include "systems/material_system.h"
 #include "systems/shader_system.h"
-#include "systems/camera_system.hpp"
+#include "systems/camera_system.h"
 
 RenderBuffer *RenderingSystem::GetRenderbuffer(RenderBufferType type)
 {
@@ -82,7 +82,7 @@ bool RenderingSystem::Present(const FrameData &rFrameData)
     return result;
 }
 
-void RenderingSystem::BeginDebugLabel(const char *LabelText, FVec3 colour)
+void RenderingSystem::BeginDebugLabel(const char *LabelText, const FVec3& colour)
 {
 #ifdef _DEBUG
     if (ptrRenderer) {
