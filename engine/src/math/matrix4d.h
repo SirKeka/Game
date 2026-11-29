@@ -4,10 +4,11 @@
 #include "vector4d_fwd.h"
 #include "quaternion.h"
 
-struct MAPI Matrix4D
+class MAPI Matrix4D
 {
+public:
 	// ЗАДАЧА: SIMD
-	union{
+	union {
 		f32 data[16];
 		f32 n[4][4];
 	};
@@ -22,7 +23,7 @@ struct MAPI Matrix4D
 	/// @brief Вычисляет матрицу поворота на основе кватерниона и пройденной центральной точки.
 	/// @param q кватернион
 	/// @param v вектор
-	Matrix4D (Quaternion q, FVec3 center);
+	Matrix4D (const Quaternion& q, const FVec3& center);
 	constexpr Matrix4D(const Matrix4D& m);
 
 	f32& operator ()(u8 i, u8 j);
@@ -222,7 +223,7 @@ struct MAPI Matrix4D
 	/// @param target позиция, на которую нужно "смотреть".
 	/// @param up восходящий вектор.
 	/// @return Матрица, рассматривающая цель с точки зрения позиции.
-	MINLINE static Matrix4D MakeLookAt(const FVec3& position, const FVec3& target, const FVec3& up)
+	MINLINE static Matrix4D MakeLookAt(FVec3 position, FVec3 target, FVec3 up)
 	{
 		FVec3 Z_Axis { target - position };
 
@@ -338,7 +339,7 @@ struct MAPI Matrix4D
 	/// @brief 
 	/// @param position 
 	/// @return 
-	MINLINE static constexpr Matrix4D MakeTranslation(const FVec3& position) {
+	MINLINE static constexpr Matrix4D MakeTranslation(FVec3 position) {
 		return Matrix4D(	1.F, 		0.F, 	   0.F,    0.F,
 							0.F, 		1.F, 	   0.F,    0.F,
 							0.F, 		0.F, 	   1.F,    0.F,
@@ -348,7 +349,7 @@ struct MAPI Matrix4D
 	/// @brief Возвращает матрицу масштаба, используя предоставленный масштаб.
 	/// @param scale 
 	/// @return 
-	MINLINE static constexpr Matrix4D MakeScale(const FVec3& scale) {
+	MINLINE static constexpr Matrix4D MakeScale(FVec3 scale) {
 		return Matrix4D (scale.x,  0.F,     0.F,   0.F,
 						   0.F,  scale.y,   0.F,   0.F,
 						   0.F,    0.F,   scale.z, 0.F,
