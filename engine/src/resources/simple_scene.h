@@ -29,7 +29,9 @@ struct PendingMesh {
     struct GeometryConfig** GeometryConfigs;
 };
 
-struct MAPI SimpleScene {
+class MAPI SimpleScene 
+{
+public:
     enum class State {
         /// @brief создано, но ничего больше.
         Uninitialized,
