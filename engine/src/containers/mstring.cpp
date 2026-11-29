@@ -77,11 +77,6 @@ char MString::operator[](u64 i)
 }
 */
 
-char MString::operator[](u32 i) const
-{
-    return capacity < hb_size ? stackbuf[i] : heapbuf.str[i];
-}
-
 MString &MString::operator=(const MString &s)
 {
     // if (size <= hb_size && s.size <= hb_size) {
@@ -563,6 +558,16 @@ constexpr u32 MString::Len(const char *s, u32& size, bool DelCon)
     }
     
     return l;
+}
+
+void MString::Append(char *dest, const char *source, i64 i)
+{
+    sprintf(dest, "%s%lli", source, i);
+}
+
+void MString::Append(char *dest, const char *source, f32 f)
+{
+    sprintf(dest, "%s%f", source, f);
 }
 
 bool MString::Compare(const char *strL, const char *strR, u64 length)
