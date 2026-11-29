@@ -170,8 +170,8 @@ using Range32 = sRange<i32>;
 #define MMAX(x, y) (x > y ? x : y)
 
 #define NON_COPYABLE(ClassName)                \
-    ClassName(ClassName&)            = delete; \
-    ClassName& operator=(ClassName&) = delete
+    ClassName(const ClassName&)            = delete; \
+    ClassName& operator=(const ClassName&) = delete
 
 #define NON_MOVABLE(ClassName)                  \
     ClassName(ClassName&&)            = delete; \
