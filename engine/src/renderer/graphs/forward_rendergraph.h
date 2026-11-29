@@ -7,7 +7,7 @@
 struct FrameData;
 class Camera;
 struct Viewport;
-struct SimpleScene;
+class SimpleScene;
 
 struct ForwardRendergraphConfig {
     u16 ShadowmapResolution;
