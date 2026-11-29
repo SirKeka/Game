@@ -16,8 +16,9 @@
 // #define INVALID_K_HANDLE INVALID_ID_U64
 
 /// @brief Дескриптор (handle) — это уникальный идентификатор, используемый в системе движка, чтобы по возможности избежать применения «сырых» указателей.
-struct MAPI Handle 
+class MAPI Handle 
 {
+public:
     /// @brief Обращение к таблице ресурсов по индексу. Считается нулевым, если равно INVALID::ID.
     u32 HandleIndex;
     /// @brief Глобально уникальный идентификатор
@@ -26,12 +27,12 @@ struct MAPI Handle
     /// @brief Создает и возвращает недействительный дескриптор.
     constexpr Handle() : HandleIndex(INVALID::ID), UniqueID(INVALID::U64ID) {}
     /// @brief Создает и возвращает дескриптор с заданным индексом. Также создает новый уникальный идентификатор.
-    constexpr Handle(u32 HandleIndex) : HandleIndex(HandleIndex), UniqueID(UniqueID.Generate()) {}
+    constexpr Handle(u32 HandleIndex) : HandleIndex(HandleIndex), UniqueID() { UniqueID.Generate(); }
     /// @brief Создает и возвращает дескриптор на основе предоставленных индекса и идентификатора дескриптора.
     constexpr Handle(u32 HandleIndex, Identifier id) : HandleIndex(HandleIndex), UniqueID(id) {}
 
     /// @brief Указывает, является ли предоставленный дескриптор недействительным.
     bool IsInvalid() { return HandleIndex == INVALID::ID || UniqueID == INVALID::U64ID; }
     /// @brief Делает предоставленный дескриптор недействительным.
-    bool Invalidate() { HandleIndex = INVALID::ID; UniqueID = INVALID::U64ID; }
+    void Invalidate() { HandleIndex = INVALID::ID; UniqueID = INVALID::U64ID; }
 };
