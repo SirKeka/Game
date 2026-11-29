@@ -25,8 +25,8 @@ struct TextureSystemConfig
 class TextureSystem
 {
 public:
-    TextureSystem(const TextureSystem&) = delete;
-    TextureSystem& operator= (const TextureSystem&) = delete;
+    NON_COPYABLE(TextureSystem);
+
     static TextureSystem* Initialize(u64& MemoryRequirement, void* memory, TextureSystemConfig& config);
     void Shutdown();
 
