@@ -9,14 +9,14 @@
 #define SU_Arg(su) (su).size, (su).data
 
 template<typename> class DArray;
-struct Transform;
+class Transform;
 struct Substring;
 
 class MAPI MString
 {
 public:
    constexpr MString() : size(), capacity(hb_size), autoDelete(true), heapbuf() {}
-   constexpr MString(u32 size);
+   constexpr MString(u32 capacity);
 
    /// @brief Оборачивает массив символов в класс ПРИМЕЧАНИЕ: только для строк с количеством символов больше или равно 16
    /// @param size размер строки в байтах
@@ -42,7 +42,13 @@ public:
 
     // char operator[] (u64 i);
 
-    char operator[] (u32 i) const;
+    char& operator[] (u32 i) {
+        return capacity < hb_size ? stackbuf[i] : heapbuf.str[i];
+    }
+
+    char operator[] (u32 i) const {
+        return capacity < hb_size ? stackbuf[i] : heapbuf.str[i];
+    }
 
     MString& operator= (const MString& s);
     MString& operator= (MString&& s);
@@ -50,6 +56,10 @@ public:
     MString& operator= (Substring sb);
     // const char* operator= (MString& s);
     //MString& operator= (char c);
+
+    const char* operator+(u64 value) {
+        return capacity > hb_size ? heapbuf.str + value : stackbuf + value;
+    }
 
     /// @brief Добавляет строку к источнику и возвращает новую строку.
     /// @param s 
@@ -181,6 +191,18 @@ public:
             }
         }
     }
+
+    /// @brief Добавляет переданное целое число к source и выводит результат в dest.
+    /// @param dest целевая строка.
+    /// @param source строка, к которой выполняется добавление.
+    /// @param i целое число, которое нужно добавить.
+    static void Append(char* dest, const char* source, i64 i);
+
+    /// @brief Добавляет переданное число с плавающей запятой к source и выводит результат в dest.
+    /// @param dest целевая строка.
+    /// @param source строка, к которой выполняется добавление.
+    /// @param f число с плавающей запятой, которое нужно добавить.
+    static void Append(char* dest, const char* source, f32 f);
 
     /// @return строку типа си
     const char* c_str() const {
