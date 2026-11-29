@@ -3,11 +3,11 @@
 #include "math.h"
 #include "vector2d.h"
 
-template<typename T> struct Vector4D;
-struct Matrix4D;
+template<typename T> class Vector4D;
+class Matrix4D;
 
 template<typename T>
-struct Vector3D
+class Vector3D
 {
 public:
 	union {
