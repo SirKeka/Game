@@ -30,7 +30,7 @@ constexpr Matrix4D::Matrix4D(const Quaternion &q) : data()
 	n[3][0] = 0.0f; n[3][1] = 0.0f; n[3][2] = 0.0f; n[3][3] = 1.0f;
 }
 
-Matrix4D::Matrix4D(Quaternion q, FVec3 center)
+Matrix4D::Matrix4D(const Quaternion& q, const FVec3& center)
 {
 	n[0][0] = (q.x * q.x) - (q.y * q.y) - (q.z * q.z) + (q.w * q.w);
 	n[0][1] = 2.0f * ((q.x * q.y) + (q.z * q.w));
