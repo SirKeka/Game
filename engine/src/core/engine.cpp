@@ -13,7 +13,7 @@
 #include "systems/material_system.h"
 #include "systems/geometry_system.h"
 #include "systems/resource_system.h"
-#include "systems/camera_system.hpp"
+#include "systems/camera_system.h"
 #include "systems/job_system.h"
 #include "systems/font_system.h"
 #include "platform/platform.hpp"
