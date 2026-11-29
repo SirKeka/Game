@@ -67,9 +67,9 @@ namespace Math
         MAPI GeometryConfig GenerateQuad2D(const char *name, f32 width, f32 height, f32 TxMin, f32 TxMax, f32 TyMin, f32 TyMax);
     } // namespace Geometry
 
-    MAPI bool RaycastAABB(Extents3D bbExtents, const Ray& ray, FVec3& OutPoint);
+    MAPI bool RaycastAABB(const Extents3D& bbExtents, const Ray& ray, FVec3& OutPoint);
 
-    MAPI bool RaycastOrientedExtents(Extents3D bbExtents, const Matrix4D& model, const Ray& ray, f32& OutDistance);
+    MAPI bool RaycastOrientedExtents(const Extents3D& bbExtents, const Matrix4D& model, const Ray& ray, f32& OutDistance);
 
     MAPI bool RaycastPlane(const Ray& ray, const Plane& plane, FVec3& OutPoint, f32& OutDistance);
 
