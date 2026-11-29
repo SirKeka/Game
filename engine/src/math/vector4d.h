@@ -4,8 +4,9 @@
 #include "vector3d.h"
 
 template<typename T>
-struct Vector4D
+class Vector4D
 {
+public:
 	union {
 		#if defined(MUSE_SIMD)
 			// Используется для операций SIMD.
