@@ -13,7 +13,7 @@
 
 struct Material;
 struct MaterialConfig;
-struct Matrix4D;
+class Matrix4D;
 struct FrameData;
 struct EventContext;
 
