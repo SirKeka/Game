@@ -4,6 +4,7 @@
 #include "core/handle.h"
 #include "math/vector3d_fwd.h"
 #include "math/quaternion.h"
+#include "containers/mstring.h"
 
 class Quaternion;
 struct Identifier;
@@ -25,7 +26,21 @@ class XformSystem
 public:
     NON_COPYABLE(XformSystem); 
 
-    constexpr XformSystem(XformSystemConfig& config);
+    constexpr XformSystem(XformSystemConfig& config) {
+        if (config.InitialSlotCount == 0) {
+            // MERROR("Значение XformSystemConfig.InitialSlotCount должно быть больше 0. Установлено значение по умолчанию — 128.");
+            config.InitialSlotCount = 128;
+        }
+
+        EnsureAllocated(config.InitialSlotCount);
+
+        // Аннулировать все идентификаторы.
+        for (u32 i = 0; i < config.InitialSlotCount; ++i) {
+            ids[i].UniqueID = INVALID::U64ID;
+        }
+
+        DirtyListReset();
+    }
     ~XformSystem() { Shutdown(); }
 
     // static bool Initialize(u64* MemoryRequirement, void* memory, XformSystemConfig& config);
@@ -103,7 +118,7 @@ public:
     /// @brief Устанавливает поворот для указанного объекта преобразования (xform).
     /// @param t Дескриптор объекта преобразования, который требуется обновить.
     /// @param rotation Значение поворота, которое нужно установить.
-    MAPI void SetRtation(Handle t, const Quaternion& rotation);
+    MAPI void SetRotation(Handle t, const Quaternion& rotation);
 
     /// @brief Применяет поворот к заданному преобразованию (xform). Это не то же самое, что установка значения.
     /// @param t дескриптор преобразуемого объекта.
@@ -120,7 +135,50 @@ public:
     /// @param scale Масштаб, который необходимо установить.
     MAPI void SetScale(Handle t, const FVec3& scale);
 
+    /// @brief Применяет масштабирование к указанному преобразованию (xform). Это не то же самое, что установка значения.
+    /// @param t Дескриптор обновляемого преобразования.
+    /// @param scale Масштаб, который необходимо применить.
+    MAPI void Scale(Handle t, const FVec3& scale);
+    
+    /// @brief Устанавливает положение и поворот для указанного преобразования.
+    /// @param t Дескриптор обновляемого преобразования.
+    /// @param position Положение, которое необходимо установить.
+    /// @param rotation Поворот, который необходимо установить.
+    MAPI void SetPositionRotation(Handle t, const FVec3& position, const Quaternion& rotation);
+    
+    /// @brief Устанавливает положение, поворот и масштаб для указанного преобразования.
+    /// @param t Дескриптор обновляемого преобразования.
+    /// @param position Положение, которое необходимо установить.
+    /// @param rotation Поворот, который необходимо установить.
+    /// @param scale Масштаб, который необходимо установить.
+    MAPI void SetPositionRotationScale(Handle t, const XformDesc& desc);
 
+    /// @brief Применяет перенос и вращение к указанному преобразованию (xform).
+    /// @param t Дескриптор (handle) преобразуемого объекта, который необходимо обновить.
+    /// @param translation Перенос, который нужно применить.
+    /// @param rotation Вращение, которое нужно применить.
+    MAPI void TranslateRotate(Handle t, const FVec3& translation, const Quaternion& rotation);
+
+    /// Пересчитывает локальную матрицу для преобразования, заданного дескриптором.
+    MAPI void CalculateLocal(Handle t);
+
+    /// @brief Извлекает локальную матрицу преобразования из указанного объекта.
+    /// Матрица пересчитывается автоматически, если она помечена как устаревшая (dirty). В противном случае возвращается уже вычисленная матрица.
+    /// @param t Дескриптор преобразования, матрицу которого требуется получить.
+    /// @return Копия локальной матрицы преобразования.
+    MAPI Matrix4D GetLocal(Handle t);
+
+    /// @brief Получает мировую матрицу для указанного объекта преобразования (xform).
+    /// @param t Дескриптор объекта преобразования, для которого требуется получить мировую матрицу.
+    /// @return Копия мировой матрицы.
+    MAPI Matrix4D GetWorld(Handle t);
+
+    /// @brief Возвращает строковое представление объекта преобразования, на который указывает заданный дескриптор.
+    /// @param t Дескриптор объекта преобразования, который нужно представить в виде строки.
+    /// @return Объект преобразования в строковом формате.
+    MAPI MString XformToString(Handle t);
+
+    MAPI void SetWorld(Handle t, const Matrix4D& world);
 
 // Здесь мы используем SOA, чтобы сгруппировать схожие данные.
 private:
@@ -155,5 +213,5 @@ private:
     Handle HandleCreate();
     void HandleDestroy(Handle& t);
     // Выполняет проверку самого дескриптора, а также сопоставляет его с преобразованием (xform), находящимся в позиции, соответствующей индексу дескриптора.
-    bool validate_handle(Handle handle);
+    bool ValidateHandle(Handle handle);
 };
