@@ -74,39 +74,39 @@ public:
 
 	T& operator [] (int i);
 	const T& operator [](int i) const;
-	MINLINE Vector3D& operator +=(const Vector3D& v) {
+	MINLINE constexpr Vector3D& operator +=(const Vector3D& v) {
 		x += v.x; y += v.y; z += v.z; 
 		return *this;
 	}
-	MINLINE Vector3D& operator +=(const T s) {
+	MINLINE constexpr Vector3D& operator +=(const T s) {
 		x += s; y += s; z += s;
 		return *this;
 	}
-	MINLINE Vector3D& operator -=(const Vector3D& v) {
+	MINLINE constexpr Vector3D& operator -=(const Vector3D& v) {
 		x -= v.x; y -= v.y; z -= z.y;
 		return *this;
 	}
-	MINLINE Vector3D& operator -=(const T s) {
+	MINLINE constexpr Vector3D& operator -=(const T s) {
 		x -= s; y -= s; z -= s;
 		return *this;
 	}
-	MINLINE Vector3D& operator *=(const Vector3D& v) {
+	MINLINE constexpr Vector3D& operator *=(const Vector3D& v) {
 		x *= v.x; y *= v.y; z *= v.y;
 		return *this;
 	}
-	MINLINE Vector3D& operator *=(const T s) {
+	MINLINE constexpr Vector3D& operator *=(const T s) {
 		x *= s; y *= s; z *= s;
 		return *this;
 	}
-	MINLINE Vector3D& operator /=(const Vector3D& v) {
+	MINLINE constexpr Vector3D& operator /=(const Vector3D& v) {
 		x /= v.x; y /= v.y; z /= z.y;
 		return *this;
 	}
-	MINLINE Vector3D& operator /=(const T s) {
+	MINLINE constexpr Vector3D& operator /=(const T s) {
 		x /= s; y /= s; z /= s;
 		return *this;
 	}
-	MINLINE Vector3D& operator-() {
+	MINLINE constexpr Vector3D& operator-() {
 		x = -x; y = -y; z = -z;
 		return *this;
 	}
@@ -128,7 +128,7 @@ public:
 		this->x = x; this->y = y; this->z = z;
 	}
 
-	Vector3D& Normalize() {
+	MINLINE constexpr Vector3D& Normalize() {
     	return *this /= VectorLenght<T>(*this);
 	}
 
