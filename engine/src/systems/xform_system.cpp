@@ -142,7 +142,7 @@ void XformSystem::SetPosition(Handle t, const FVec3 &position)
         MWARN("Передан недопустимый дескриптор, никаких действий не выполнено.");
     } else {
         positions[t.HandleIndex] = position;
-        DirtyListAdd(t);
+        MarkDirty(t);
     }
 }
 
@@ -152,7 +152,7 @@ void XformSystem::Translate(Handle t, const FVec3 &translation)
         MWARN("Передан недопустимый дескриптор, никаких действий не выполнено.");
     } else {
         positions[t.HandleIndex] += translation;
-        DirtyListAdd(t);
+        MarkDirty(t);
     }
 }
 
@@ -171,7 +171,7 @@ void XformSystem::SetRotation(Handle t, const Quaternion &rotation)
         MWARN("Передан недопустимый дескриптор, никаких действий не выполнено.");
     } else {
         rotations[t.HandleIndex] = rotation;
-        DirtyListAdd(t);
+        MarkDirty(t);
     }
 }
 
@@ -181,7 +181,7 @@ void XformSystem::Rotate(Handle t, const Quaternion &rotation)
         MWARN("Передан недопустимый дескриптор, никаких действий не выполнено.");
     } else {
         rotations[t.HandleIndex] *= rotation;
-        DirtyListAdd(t);
+        MarkDirty(t);
     }
 }
 
@@ -200,7 +200,7 @@ void XformSystem::SetScale(Handle t, const FVec3 &scale)
         MWARN("Передан недопустимый дескриптор, никаких действий не выполнено.");
     } else {
         scales[t.HandleIndex] = scale;
-        DirtyListAdd(t);
+        MarkDirty(t);
     }
 }
 
@@ -210,7 +210,7 @@ void XformSystem::Scale(Handle t, const FVec3 &scale)
         MWARN("Передан недопустимый дескриптор, никаких действий не выполнено.");
     } else {
         scales[t.HandleIndex] *= scale;
-        DirtyListAdd(t);
+        MarkDirty(t);
     }
 }
 
@@ -221,7 +221,7 @@ void XformSystem::SetPositionRotation(Handle t, const FVec3 &position, const Qua
     } else {
         positions[t.HandleIndex] = position;
         rotations[t.HandleIndex] = rotation;
-        DirtyListAdd(t);
+        MarkDirty(t);
     }
 }
 
@@ -233,7 +233,7 @@ void XformSystem::SetPositionRotationScale(Handle t, const XformDesc& desc)
         positions[t.HandleIndex] = desc.position;
         rotations[t.HandleIndex] = desc.rotation;
         scales[t.HandleIndex] = desc.scale;
-        DirtyListAdd(t);
+        MarkDirty(t);
     }
 }
 
@@ -244,7 +244,7 @@ void XformSystem::TranslateRotate(Handle t, const FVec3 &translation, const Quat
     } else {
         positions[t.HandleIndex] += translation;
         rotations[t.HandleIndex] *= rotation;
-        DirtyListAdd(t);
+        MarkDirty(t);
     }
 }
 
@@ -384,7 +384,7 @@ void XformSystem::DirtyListReset()
     LocalDirtyCount = 0;
 }
 
-void XformSystem::DirtyListAdd(Handle t)
+void XformSystem::MarkDirty(Handle t)
 {
     for (u32 i = 0; i < LocalDirtyCount; ++i) {
         if (LocalDirtyHandles[i] == t.HandleIndex) {
