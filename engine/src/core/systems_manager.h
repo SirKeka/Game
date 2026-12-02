@@ -102,7 +102,7 @@ public:
     /// @return Указатель на память куда нужно записать систему
     MAPI void* GetMem(u64 size) { return SystemsAllocator.Allocate(size); }
 
-    MAPI static void* GetState(u16 type);
+    MAPI static void* GetState(u16 type) { return state ? state->systems[type].state : nullptr;  }
 
     MAPI static auto GetRenderingSystem() { return (RenderingSystem*)GetState(Renderer); }
     MAPI static auto GetUiSystem() { return (class UiSystem*)GetState(UI); }
