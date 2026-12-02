@@ -12,9 +12,6 @@ struct ImageResourceData {
     u8* pixels{nullptr};
     u8 MipLevels     {};
 
-    constexpr ImageResourceData() : ChannelCount(), width(), height(), pixels(nullptr), MipLevels() {}
-    constexpr ImageResourceData(u8 ChannelCount, u32 width, u32 height, u8* pixels, u8 MipLevels)
-    : ChannelCount(ChannelCount), width(width), height(height), pixels(pixels), MipLevels(MipLevels) {}
     void* operator new(u64 size) { return MemorySystem::Allocate(size, Memory::Texture); }
     void operator delete(void* ptr, u64 size) { MemorySystem::Free(ptr, size, Memory::Texture); }
 };
