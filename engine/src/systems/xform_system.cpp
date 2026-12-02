@@ -4,24 +4,6 @@
 #include "core/asserts.h"
 #include "math/matrix4d.h"
 
-
-constexpr XformSystem::XformSystem(XformSystemConfig& config)
-{
-    if (config.InitialSlotCount == 0) {
-        MERROR("Значение XformSystemConfig.InitialSlotCount должно быть больше 0. Установлено значение по умолчанию — 128.");
-        config.InitialSlotCount = 128;
-    }
-
-    EnsureAllocated(config.InitialSlotCount);
-
-    // Аннулировать все идентификаторы.
-    for (u32 i = 0; i < config.InitialSlotCount; ++i) {
-        ids[i].UniqueID = INVALID::U64ID;
-    }
-
-    DirtyListReset();
-}
-
 void XformSystem::Shutdown()
 {
     if (LocalMatrices) {
@@ -145,6 +127,192 @@ Handle XformSystem::XformCreate(const Matrix4D &m)
     return handle;
 }
 
+FVec3 XformSystem::GetPosition(Handle t)
+{
+    if (!ValidateHandle(t)) {
+        MWARN("Передан недействительный дескриптор; в качестве позиции возвращается нулевой вектор.");
+        return FVec3();
+    }
+    return positions[t.HandleIndex];
+}
+
+void XformSystem::SetPosition(Handle t, const FVec3 &position)
+{
+    if (!ValidateHandle(t)) {
+        MWARN("Передан недопустимый дескриптор, никаких действий не выполнено.");
+    } else {
+        positions[t.HandleIndex] = position;
+        DirtyListAdd(t);
+    }
+}
+
+void XformSystem::Translate(Handle t, const FVec3 &translation)
+{
+    if (!ValidateHandle(t)) {
+        MWARN("Передан недопустимый дескриптор, никаких действий не выполнено.");
+    } else {
+        positions[t.HandleIndex] += translation;
+        DirtyListAdd(t);
+    }
+}
+
+Quaternion XformSystem::GetRotation(Handle t)
+{
+    if (!ValidateHandle(t)) {
+        MWARN("Invalid handle passed, returning identity vector as rotation.");
+        return Quaternion::Identity();
+    }
+    return rotations[t.HandleIndex];
+}
+
+void XformSystem::SetRotation(Handle t, const Quaternion &rotation)
+{
+    if (!ValidateHandle(t)) {
+        MWARN("Передан недопустимый дескриптор, никаких действий не выполнено.");
+    } else {
+        rotations[t.HandleIndex] = rotation;
+        DirtyListAdd(t);
+    }
+}
+
+void XformSystem::Rotate(Handle t, const Quaternion &rotation)
+{
+    if (!ValidateHandle(t)) {
+        MWARN("Передан недопустимый дескриптор, никаких действий не выполнено.");
+    } else {
+        rotations[t.HandleIndex] *= rotation;
+        DirtyListAdd(t);
+    }
+}
+
+FVec3 XformSystem::GetScale(Handle t)
+{
+    if (!ValidateHandle(t)) {
+        MWARN("Передан недопустимый дескриптор; в качестве масштаба возвращается один вектор.");
+        return FVec3();
+    }
+    return scales[t.HandleIndex];
+}
+
+void XformSystem::SetScale(Handle t, const FVec3 &scale)
+{
+    if (!ValidateHandle(t)) {
+        MWARN("Передан недопустимый дескриптор, никаких действий не выполнено.");
+    } else {
+        scales[t.HandleIndex] = scale;
+        DirtyListAdd(t);
+    }
+}
+
+void XformSystem::Scale(Handle t, const FVec3 &scale)
+{
+    if (!ValidateHandle(t)) {
+        MWARN("Передан недопустимый дескриптор, никаких действий не выполнено.");
+    } else {
+        scales[t.HandleIndex] *= scale;
+        DirtyListAdd(t);
+    }
+}
+
+void XformSystem::SetPositionRotation(Handle t, const FVec3 &position, const Quaternion &rotation)
+{
+    if (!ValidateHandle(t)) {
+        MWARN("Передан недопустимый дескриптор, никаких действий не выполнено.");
+    } else {
+        positions[t.HandleIndex] = position;
+        rotations[t.HandleIndex] = rotation;
+        DirtyListAdd(t);
+    }
+}
+
+void XformSystem::SetPositionRotationScale(Handle t, const XformDesc& desc)
+{
+    if (!ValidateHandle(t)) {
+        MWARN("Передан недопустимый дескриптор, никаких действий не выполнено.");
+    } else {
+        positions[t.HandleIndex] = desc.position;
+        rotations[t.HandleIndex] = desc.rotation;
+        scales[t.HandleIndex] = desc.scale;
+        DirtyListAdd(t);
+    }
+}
+
+void XformSystem::TranslateRotate(Handle t, const FVec3 &translation, const Quaternion &rotation)
+{
+    if (!ValidateHandle(t)) {
+        MWARN("Передан недопустимый дескриптор, никаких действий не выполнено.");
+    } else {
+        positions[t.HandleIndex] += translation;
+        rotations[t.HandleIndex] *= rotation;
+        DirtyListAdd(t);
+    }
+}
+
+void XformSystem::CalculateLocal(Handle t)
+{
+    if (!t.IsInvalid()) {
+        u32 index = t.HandleIndex;
+        // ЗАДАЧА: investigate mat4_from_translation_rotation_scale
+        LocalMatrices[index] = Matrix4D(rotations[index]) * Matrix4D::MakeTranslation(positions[index]);
+        LocalMatrices[index] = Matrix4D::MakeScale(scales[index]) * LocalMatrices[index];
+    }
+}
+
+Matrix4D XformSystem::GetLocal(Handle t)
+{
+    if (!t.IsInvalid()) {
+        u32 index = t.HandleIndex;
+        return LocalMatrices[index];
+    }
+
+    MWARN("В XformSystem::GetLocal передан некорректный дескриптор. Возвращается единичная матрица.");
+    return Matrix4D::MakeIdentity();
+}
+
+Matrix4D XformSystem::GetWorld(Handle t)
+{
+    if (!t.IsInvalid()) {
+        return WorldMatrices[t.HandleIndex];
+    }
+
+    MWARN("В XformSystem::GetWorld передан некорректный дескриптор. Возвращается единичная матрица.");
+    return Matrix4D::MakeIdentity();
+}
+
+MString XformSystem::XformToString(Handle t)
+{
+    if (!t.IsInvalid()) {
+        u32 index = t.HandleIndex;
+        FVec3 position = positions[index];
+        FVec3 scale = scales[index];
+        Quaternion rotation = rotations[index];
+
+        char buffer[512]{};
+        MString::Format(buffer, "%f %f %f %f %f %f %f %f %f %f",
+                      position.x,
+                      position.y,
+                      position.z,
+                      rotation.x,
+                      rotation.y,
+                      rotation.z,
+                      rotation.w,
+                      scale.x,
+                      scale.y,
+                      scale.z);
+        return MString(buffer);
+    }
+
+    MERROR("В XformSystem::XformToString передан недопустимый дескриптор. Возвращается null.");
+    return MString();
+}
+
+void XformSystem::SetWorld(Handle t, const Matrix4D &world)
+{
+    if (!t.IsInvalid()) {
+        WorldMatrices[t.HandleIndex] = world;
+    }
+}
+
 void XformSystem::EnsureAllocated(u32 SlotCount)
 {
     MASSERT_MSG(SlotCount % 8 == 0, "Для XformSystem::EnsureAllocated требуется, чтобы новое значение SlotCount было кратно 8.");
@@ -246,4 +414,20 @@ Handle XformSystem::HandleCreate()
     handle = Handle(XformCount);
     ids[XformCount].UniqueID = handle.UniqueID.UniqueID;
     return handle;
+}
+
+bool XformSystem::ValidateHandle(Handle handle)
+{
+    if (handle.IsInvalid()) {
+        MTRACE("Проверка дескриптора не удалась, поскольку дескриптор является недопустимым.");
+        return false;
+    }
+
+    if (handle.HandleIndex >= allocated) {
+        MTRACE("Указанный индекс дескриптора выходит за допустимые пределы: %u", handle.HandleIndex);
+        return false;
+    }
+
+    // Выполните проверку на совпадение.
+    return ids[handle.HandleIndex].UniqueID == handle.UniqueID.UniqueID;
 }
