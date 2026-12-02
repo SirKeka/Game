@@ -5,12 +5,21 @@
 
 constexpr u32 TEXTURE_NAME_MAX_LENGTH = 512;
 
+namespace PixelFormat {
+    enum Value : u8 { 
+        Unknown = 0, 
+        R8 = 1, 
+        RGB8 = 3, 
+        RGBA8 = 4
+    };
+};
+
 struct ImageResourceData {
-    u8 ChannelCount  {};
-    u32 width        {};
-    u32 height       {};
-    u8* pixels{nullptr};
-    u8 MipLevels     {};
+    PixelFormat::Value format{}; // ChannelCount
+    u32 width                {};
+    u32 height               {};
+    u8* pixels        {nullptr};
+    u8 MipLevels             {};
 
     void* operator new(u64 size) { return MemorySystem::Allocate(size, Memory::Texture); }
     void operator delete(void* ptr, u64 size) { MemorySystem::Free(ptr, size, Memory::Texture); }
