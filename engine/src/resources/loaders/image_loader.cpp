@@ -41,9 +41,7 @@ struct TGAHeader {
 };
 #pragma pack(pop)
 
-enum class PixelFormat { Unknown = 0, R8, RGB8, RGBA8 };
-
-ImageResource LoadTGA(const MString& filepath, bool flipVertically = true);
+bool LoadTGA(const char* filepath, ImageResourceData& ImageResourceDataOut, bool flipVertically = true);
 
 bool ResourceLoader::ImageQueryProperties(const char *ImageName, i32 &OutWidth, i32 &OutHeight, i32 &OutChannels, u32 &OutMipLevels)
 {
@@ -131,7 +129,7 @@ bool ResourceLoader::Load(const char *name, void* params, ImageResource &OutReso
     auto TypeParams = (ImageResourceParams*)params;
 
     const char* FormatStr = "%s/%s/%s%s";
-    const i32 RequiredChannelCount = 4;
+    const PixelFormat::Value RequiredChannelCount = PixelFormat::RGBA8;
     stbi_set_flip_vertically_on_load_thread(TypeParams->FlipY);
     char FullFilePath[512]{};
 
@@ -210,7 +208,7 @@ bool ResourceLoader::Load(const char *name, void* params, ImageResource &OutReso
     // ЗАДАЧА: Здесь следует использовать распределитель.
     {
     ImageResourceData& image = OutResource.data;
-    image.ChannelCount = RequiredChannelCount;
+    image.format = RequiredChannelCount;
     image.width  = width;
     image.height = height;
     image.pixels = data;
@@ -232,65 +230,81 @@ void ResourceLoader::Unload(ImageResource &resource)
     }
 }
 
-ImageResourceData LoadTGA(const MString &filepath, bool flipVertically)
+bool LoadTGA(const char* filepath, ImageResourceData& ImageResourceDataOut, bool flipVertically)
 {
-    ImageResourceData result;
-    // std::ifstream file(filepath, std::ios::binary);
-    // if (!file.is_open()) return result;
+    FileHandle f;
+    if (!Filesystem::Open(filepath, FileModes::Read, true, f)) {
+        MERROR("Невозможно прочитать файл: %s.", filepath);
+        Filesystem::Close(f);
+        return false;
+    }
 
-    // 1. Читаем заголовок
+    // Читаем заголовок
     TGAHeader header;
-    // file.read(reinterpret_cast<char*>(&header), sizeof(TGAHeader));
-    // if (!file) return result;
+    u64 BytesRead = 0;
+    if (!Filesystem::Read(f, sizeof(TGAHeader), &header, BytesRead)) {
+        MERROR("Невозможно прочитать файл: %s.", filepath);
+        Filesystem::Close(f);
+        return false;
+    }
 
     // Поддерживаем только несжатые RGB/RGBA (2) и Grayscale (3)
     if (header.imageType != 2 && header.imageType != 3) {
-        return result; // Сжатые RLE (тип 10) добавим следующим шагом
+        return false; // Сжатые RLE (тип 10) добавим следующим шагом
     }
 
     // Пропускаем необязательный блок ID после заголовка
-    // if (header.idLength > 0) {
-    //     file.seekg(header.idLength, std::ios::cur);
-    // }
+    if (header.idLength > 0) {
+        Filesystem::Seek(f, header.idLength, Filesystem::cur);
+    }
 
     // Определяем формат и количество байт на пиксель
     u32 bytesPerPixel = header.pixelDepth / 8;
-    if (bytesPerPixel == 1)      result.format = PixelFormat::R8;
-    else if (bytesPerPixel == 3) result.format = PixelFormat::RGB8;
-    else if (bytesPerPixel == 4) result.format = PixelFormat::RGBA8;
-    else return result;
+    switch (bytesPerPixel) {
+    case 1:
+        ImageResourceDataOut.format = PixelFormat::R8;
+        break;
+    case 3: 
+        ImageResourceDataOut.format = PixelFormat::RGB8;
+        break;
+    case 4:
+        ImageResourceDataOut.format = PixelFormat::RGBA8;
+        break;
+    
+    default:
+        return false;
+    }
 
-    result.width = header.width;
-    result.height = header.height;
-    u64 dataSize = result.width * result.height * bytesPerPixel;
-    result.pixels = (u8*)MemorySystem::Allocate(dataSize, Memory::Texture);
+    ImageResourceDataOut.width = header.width;
+    ImageResourceDataOut.height = header.height;
+    u64 dataSize = header.width * header.height * bytesPerPixel;
+    ImageResourceDataOut.pixels = (u8*)MemorySystem::Allocate(dataSize, Memory::Texture);
 
-    // 2. Читаем сырые пиксели
-    // file.read(reinterpret_cast<char*>(result.pixels.data()), dataSize);
-    // if (!file) {
-    //     result.pixels.clear();
-    //     return result;
-    // }
+    // Читаем сырые пиксели
+    if (!(Filesystem::Read(f, dataSize, ImageResourceDataOut.pixels, BytesRead))) {
+        MemorySystem::Free(ImageResourceDataOut.pixels, dataSize, Memory::Texture);
+        return false;
+    }
 
-    // 3. Конвертируем BGR(A) -> RGB(A)
+    // Конвертируем BGR(A) -> RGB(A)
     if (bytesPerPixel >= 3) {
         for (u64 i = 0; i < dataSize; i += bytesPerPixel) {
-            std::swap(result.pixels[i], result.pixels[i + 2]);
+            std::swap(ImageResourceDataOut.pixels[i], ImageResourceDataOut.pixels[i + 2]);
         }
     }
 
-    // 4. Проверяем, нужно ли перевернуть изображение по вертикали
+    // Проверяем, нужно ли перевернуть изображение по вертикали
     // В TGA бит 0x20 == 1 означает, что начало координат в левом верхнем углу
     bool isTopToBottom = (header.imageDescriptor & 0x20) != 0;
     if (isTopToBottom == flipVertically) { 
         // Если нужно привести к стандартному виду (сверху вниз), а файл записан снизу вверх
-        u64 rowSize = result.width * bytesPerPixel;
-        for (uint32_t y = 0; y < result.height / 2; ++y) {
-            u8* rowTop = result.pixels + y * rowSize;
-            u8* rowBottom = result.pixels + (result.height - 1 - y) * rowSize;
+        u64 rowSize = header.width * bytesPerPixel;
+        for (uint32_t y = 0; y < header.height / 2; ++y) {
+            u8* rowTop = ImageResourceDataOut.pixels + y * rowSize;
+            u8* rowBottom = ImageResourceDataOut.pixels + (header.height - 1 - y) * rowSize;
             std::swap_ranges(rowTop, rowTop + rowSize, rowBottom);
         }
     }
 
-    return result;
+    return true;
 }
