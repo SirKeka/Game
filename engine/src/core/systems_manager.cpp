@@ -19,6 +19,8 @@
 #include "systems/shader_system.h"
 #include "systems/texture_system.h"
 
+#include "systems/xform_system.h"
+
 SystemsManager::~SystemsManager()
 {
     ShutdownKnownSystems();
@@ -97,12 +99,6 @@ bool SystemsManager::Register(u16 type, void *system, PFN_SystemUpdate update, P
     return true;
 }
 
-void* SystemsManager::GetState(u16 type)
-{
-    if (!state) { return nullptr; }
-    return state->systems[type].state;
-}
-
 bool SystemsManager::RegisterKnownSystemsPreBoot(ApplicationConfig &AppConfig)
 {
     void* ptr = nullptr;
@@ -165,6 +161,16 @@ bool SystemsManager::RegisterKnownSystemsPreBoot(ApplicationConfig &AppConfig)
     ptr = state->SystemsAllocator.Allocate(MemoryRequirement);
     if (!state->Register(Platform, WindowSystem::Initialize(MemoryRequirement, ptr, AppConfig))) {
         MERROR("Не удалось зарегистрировать систему окон.");
+        return false;
+    }
+    #pragma endregion
+
+    #pragma region Система xform
+    XformSystemConfig XformSysConfig { .InitialSlotCount = 128 }; // ЗАДАЧА: сделать доступным в конфигурации приложения.
+    ptr = state->SystemsAllocator.Allocate(MemoryRequirement);
+    new(ptr) XformSystem(XformSysConfig);
+    if (!state->Register(XForm, ptr, XformSystem::Update)) {
+        MERROR("Не удалось зарегистрировать систему xform.");
         return false;
     }
     #pragma endregion
