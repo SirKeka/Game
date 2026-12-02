@@ -66,7 +66,7 @@ public:
 	// Функция нормализует текущий кватернион
 	Quaternion& Normalize();
 
-	static MINLINE Quaternion Identity() {
+	static constexpr Quaternion Identity() {
 		return Quaternion(0.f, 0.0f, 0.0f, 1.0f);
 	}
 	
@@ -77,7 +77,7 @@ Quaternion operator *(const Quaternion& q1, const Quaternion& q2);
 /// @brief Функция вычисляющая норму кватерниона
 /// @param q кватернион норму которого нужно найти
 /// @return значение нормы кватерниона
-MINLINE f32 Normal(const Quaternion& q)
+MINLINE constexpr f32 Normal(const Quaternion& q)
 {
     return Math::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
 }
