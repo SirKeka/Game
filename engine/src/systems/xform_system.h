@@ -209,7 +209,7 @@ private:
 
     void EnsureAllocated(u32 SlotCount);
     void DirtyListReset();
-    void DirtyListAdd(Handle t);
+    void MarkDirty(Handle t);
     Handle HandleCreate();
     void HandleDestroy(Handle& t);
     // Выполняет проверку самого дескриптора, а также сопоставляет его с преобразованием (xform), находящимся в позиции, соответствующей индексу дескриптора.
