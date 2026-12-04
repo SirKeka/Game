@@ -8,6 +8,25 @@
 #define STBI_NO_STDIO
 #include "vendor/stb_image.h"
 
+static void Swap(u8 a, u8 b) {
+    u8 temp = a;
+    a = b;
+    b = temp;
+}
+
+/// @brief Меняет местами элементы одного диапазона с соответствующими элементами другого диапазона.
+/// 
+/// @param f1 указатель на начало первого диапазона
+/// @param l1 указатель на конец первого диапазона
+/// @param f1 указатель на начало второго диапазона
+static void SwapRanges(u8* f1, u8* l1, u8* f2) {
+    for (; f1 != l1; f1++, f2++) {
+        u8 temp = *f1;
+        *f1 = *f2;
+        *f2 = temp;
+    } 
+}
+
 #define IMAGE_EXTENSION_COUNT 4
 static constexpr const char* SupportedExtensions[IMAGE_EXTENSION_COUNT] = {".tga", ".png", ".jpg", ".bmp"};
 
@@ -37,11 +56,11 @@ struct TGAHeader {
     u16 width;
     u16 height;
     u8  pixelDepth;
-    u8  imageDescriptor;
+    u8  ImageDescriptor;
 };
 #pragma pack(pop)
 
-bool LoadTGA(const char* filepath, ImageResourceData& ImageResourceDataOut, bool flipVertically = true);
+static bool LoadFromMemory(u8* filedata, u64 size, ImageResourceData& ImageResourceDataOut, bool flipVertically = true);
 
 bool ResourceLoader::ImageQueryProperties(const char *ImageName, i32 &OutWidth, i32 &OutHeight, i32 &OutChannels, u32 &OutMipLevels)
 {
@@ -230,81 +249,134 @@ void ResourceLoader::Unload(ImageResource &resource)
     }
 }
 
-bool LoadTGA(const char* filepath, ImageResourceData& ImageResourceDataOut, bool flipVertically)
+// Вспомогательная функция для декодирования RLE-потока
+static bool DecodeRLE(u8* data, u8* OutPixels, u64 TotalPixels, u32 BytesPerPixel) 
 {
-    FileHandle f;
-    if (!Filesystem::Open(filepath, FileModes::Read, true, f)) {
-        MERROR("Невозможно прочитать файл: %s.", filepath);
-        Filesystem::Close(f);
-        return false;
+    u64 offset = 0;
+    for (u64 CurrentPixel = 0, CurrentByte = 0; CurrentPixel < TotalPixels; ) {
+        u8 ChunkHeader = data[offset];
+        offset++;
+
+        // Количество пикселей в текущем пакете (от 1 до 128)
+        u32 count = (ChunkHeader & 0x7F) + 1;
+
+        // Защита от поврежденных файлов (выход за пределы буфера)
+        if (CurrentPixel + count > TotalPixels) return false;
+
+        if (ChunkHeader & 0x80) {
+            // RLE-пакет: берем указатель на образец пикселя прямо из памяти
+            const u8* pixelPtr = data;
+            offset += BytesPerPixel; // пропускаем часть данных
+
+            for (u32 i = 0; i < count; ++i) {
+                MemorySystem::CopyMem(&OutPixels[CurrentByte], pixelPtr, BytesPerPixel);
+                CurrentByte += BytesPerPixel;
+            }
+        } else {
+            // Raw-пакет: читаем count пикселей напрямую в выходной массив
+            u64 BytesToCopy = count * BytesPerPixel;
+            MemorySystem::CopyMem(&OutPixels[CurrentByte], data + offset, BytesToCopy);
+            offset += BytesToCopy;
+            CurrentByte += BytesToCopy;
+        }
+
+        CurrentPixel += count;
     }
 
+    return true;
+}
+
+bool DecodeTGA(u8 *filedata, u64 size, ImageResourceData &ImageResourceDataOut, bool flipVertically)
+{
+    if (!filedata) { return false; }
+    
     // Читаем заголовок
-    TGAHeader header;
-    u64 BytesRead = 0;
-    if (!Filesystem::Read(f, sizeof(TGAHeader), &header, BytesRead)) {
-        MERROR("Невозможно прочитать файл: %s.", filepath);
-        Filesystem::Close(f);
-        return false;
-    }
+    TGAHeader& header = *(TGAHeader*)filedata;
+    u64 offset = sizeof(TGAHeader);
 
     // Поддерживаем только несжатые RGB/RGBA (2) и Grayscale (3)
-    if (header.imageType != 2 && header.imageType != 3) {
-        return false; // Сжатые RLE (тип 10) добавим следующим шагом
+    // 2, 3 — несжатые; 10, 11 — RLE-сжатые
+    bool isUncompressed = (header.imageType ==  2 || header.imageType ==  3);
+    bool isRLE          = (header.imageType == 10 || header.imageType == 11);
+
+    if (!isUncompressed && !isRLE) {
+        return false; // Палитровые (1, 9) не поддерживаем
     }
 
     // Пропускаем необязательный блок ID после заголовка
-    if (header.idLength > 0) {
-        Filesystem::Seek(f, header.idLength, Filesystem::cur);
-    }
+    offset += header.idLength > 0 ? header.idLength : 0;
+
+    // Если в TGA присутствует палитра, пропускаем ее (если она не используется)
+    offset += header.colorMapType == 1 ? (header.colorMapLength * ((header.colorMapEntrySize + 7) / 8)) : 0;
 
     // Определяем формат и количество байт на пиксель
-    u32 bytesPerPixel = header.pixelDepth / 8;
-    switch (bytesPerPixel) {
-    case 1:
-        ImageResourceDataOut.format = PixelFormat::R8;
+    u32 BytesPerPixel = header.pixelDepth / 8;
+    switch (BytesPerPixel) {
+    case 1: ImageResourceDataOut.format = PixelFormat::R8;
         break;
-    case 3: 
-        ImageResourceDataOut.format = PixelFormat::RGB8;
+    case 3: ImageResourceDataOut.format = PixelFormat::RGB8;
         break;
-    case 4:
-        ImageResourceDataOut.format = PixelFormat::RGBA8;
+    case 4: ImageResourceDataOut.format = PixelFormat::RGBA8;
         break;
-    
-    default:
-        return false;
+    default: return false;
     }
+
+    if (header.width == 0 || header.height == 0) return false;
 
     ImageResourceDataOut.width = header.width;
     ImageResourceDataOut.height = header.height;
-    u64 dataSize = header.width * header.height * bytesPerPixel;
-    ImageResourceDataOut.pixels = (u8*)MemorySystem::Allocate(dataSize, Memory::Texture);
+    u64 TotalPixels = header.width * header.height;
+    u64 DataSize = header.width * header.height * BytesPerPixel;
+    ImageResourceDataOut.pixels = (u8*)MemorySystem::Allocate(DataSize, Memory::Texture);
 
-    // Читаем сырые пиксели
-    if (!(Filesystem::Read(f, dataSize, ImageResourceDataOut.pixels, BytesRead))) {
-        MemorySystem::Free(ImageResourceDataOut.pixels, dataSize, Memory::Texture);
-        return false;
+    // Чтение пикселей в зависимости от типа сжатия
+    if (isUncompressed) {
+        MemorySystem::CopyMem(ImageResourceDataOut.pixels, filedata + offset, DataSize);
+    } else if (isRLE) {
+        if (!DecodeRLE(filedata + offset, ImageResourceDataOut.pixels, TotalPixels, BytesPerPixel)) {
+            MemorySystem::Free(ImageResourceDataOut.pixels, DataSize, Memory::Texture);
+            return false;
+        }
     }
 
     // Конвертируем BGR(A) -> RGB(A)
-    if (bytesPerPixel >= 3) {
-        for (u64 i = 0; i < dataSize; i += bytesPerPixel) {
-            std::swap(ImageResourceDataOut.pixels[i], ImageResourceDataOut.pixels[i + 2]);
+    if (BytesPerPixel >= 3) {
+        for (u64 i = 0; i < DataSize; i += BytesPerPixel) {
+            Swap(ImageResourceDataOut.pixels[i], ImageResourceDataOut.pixels[i + 2]);
         }
     }
 
     // Проверяем, нужно ли перевернуть изображение по вертикали
     // В TGA бит 0x20 == 1 означает, что начало координат в левом верхнем углу
-    bool isTopToBottom = (header.imageDescriptor & 0x20) != 0;
+    bool isTopToBottom = (header.ImageDescriptor & 0x20) != 0;
     if (isTopToBottom == flipVertically) { 
         // Если нужно привести к стандартному виду (сверху вниз), а файл записан снизу вверх
-        u64 rowSize = header.width * bytesPerPixel;
-        for (uint32_t y = 0; y < header.height / 2; ++y) {
+        u64 rowSize = header.width * BytesPerPixel;
+        for (u32 y = 0; y < header.height / 2; ++y) {
             u8* rowTop = ImageResourceDataOut.pixels + y * rowSize;
             u8* rowBottom = ImageResourceDataOut.pixels + (header.height - 1 - y) * rowSize;
-            std::swap_ranges(rowTop, rowTop + rowSize, rowBottom);
+            SwapRanges(rowTop, rowTop + rowSize, rowBottom);
         }
     }
 
     return true;
+}
+
+static bool IsPNG(const u8* data, u64 size) {
+    if (size < 8) return false;
+    static const u8 pngSignature[8] = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
+    return MemorySystem::Compare(data, pngSignature, 8);
+}
+
+bool LoadFromMemory(u8 *filedata, u64 size, ImageResourceData &ImageResourceDataOut, bool flipVertically)
+{
+    if (!filedata || size == 0) return {};
+
+    if (IsPNG(filedata, size)) {
+        // return DecodePNG(data, size, flipVertically); // Подключим на следующем этапе
+        return {};
+    }
+
+    // У TGA нет жестких Magic Bytes в начале, поэтому проверяем его как запасной вариант
+    return DecodeTGA(filedata, size, ImageResourceDataOut, flipVertically);
 }
