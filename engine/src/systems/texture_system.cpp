@@ -588,7 +588,7 @@ static bool LoadJobStart(void *params, void *ResultData)
     // Используйте временную текстуру для загрузки.
     TempTexture.width = ResourceData.width;
     TempTexture.height = ResourceData.height;
-    TempTexture.ChannelCount = ResourceData.ChannelCount;
+    TempTexture.ChannelCount = ResourceData.format;
     TempTexture.MipLevels = ResourceData.MipLevels;
 
     LoadParams->CurrentGeneration = LoadParams->OutTexture->generation;
@@ -708,7 +708,7 @@ static u32 LayeredTextureDoWork(void* param) {
 
     // Проверьте наличие прозрачности.
     info->HasTransparency = false;
-    for (u64 i = 0; i < info->LayerSize; i += ResourceData.ChannelCount) {
+    for (u64 i = 0; i < info->LayerSize; i += ResourceData.format) {
         u8 a = ResourceData.pixels[i + 3];
         if (a < 255) {
             info->HasTransparency = true;
@@ -1061,7 +1061,7 @@ bool LoadCubeTextures(const char TextureNames[6][TEXTURE_NAME_MAX_LENGTH], Textu
         if (!pixels) {
             texture.width = ResourceData.width;
             texture.height = ResourceData.height;
-            texture.ChannelCount = ResourceData.ChannelCount;
+            texture.ChannelCount = ResourceData.format;
             // texture.flags = 0;
             // texture.generation = 0;
 
@@ -1072,7 +1072,7 @@ bool LoadCubeTextures(const char TextureNames[6][TEXTURE_NAME_MAX_LENGTH], Textu
             pixels = AllocateTemp<u8>(tcSize);
         } else {
             // Убедитесь, что все текстуры имеют одинаковый размер.
-            if (texture.width != ResourceData.width || texture.height != ResourceData.height || texture.ChannelCount != ResourceData.ChannelCount) {
+            if (texture.width != ResourceData.width || texture.height != ResourceData.height || texture.ChannelCount != ResourceData.format) {
                 MERROR("LoadCubeTextures - Все текстуры должны иметь одинаковое разрешение и битовую глубину.");
                 // DestroyArray(pixels, tcSize);
                 pixels = nullptr;
