@@ -6,6 +6,7 @@ struct ApplicationConfig;
 struct FrameData;
 class RenderingSystem;
 class UiSystem;
+class XformSystem;
 
 /// @brief Определение типа для указателя на функцию инициализации системы.
 using PFN_SystemInitialize = bool(*)(u64&, void*, void*);
@@ -105,7 +106,8 @@ public:
     MAPI static void* GetState(u16 type) { return state ? state->systems[type].state : nullptr;  }
 
     MAPI static auto GetRenderingSystem() { return (RenderingSystem*)GetState(Renderer); }
-    MAPI static auto GetUiSystem() { return (class UiSystem*)GetState(UI); }
+    MAPI static auto GetUiSystem() { return (UiSystem*)GetState(UI); }
+    static auto GetXformSystem() { return (XformSystem*)GetState(XForm); }
 
 private:
     static bool RegisterKnownSystemsPreBoot(ApplicationConfig& AppConfig);
