@@ -265,7 +265,7 @@ public:
     }
  
     /// @return Возвращает ссылку на новый элемент в конце списка, для его последующего заполнения
-    /*T& PushBack() {
+    T& Acquire() {
         if(size == capacity) {
             Reserve();
         }
@@ -274,7 +274,7 @@ public:
         size++;
 
         return ref;
-    }*/
+    }
 
     /// @brief Добавляет заданное значение элемента в конец контейнера.
     /// @param value элемент который нужно поместить в конец контейнера.
@@ -321,14 +321,38 @@ public:
         if (index >= size) {
             MERROR("Индекс за пределами этого массива! Длина: %i, индекс: %index", size, index);
         }
+
         if(index > size) {
             Resize(size + 1, value);
         }
+
         // Если не последний элемент, скопируйте остальное наружу.
         if (index != size - 1) {
             MemorySystem::CopyMem((data + index), (data + index + 1), size - 1);
         }
         size++;
+    }
+
+    /// @brief Вставляет в конец массива данные между начальным и конечным итератором
+    /// @param begin Итератор указывающий на начало массива, данные которого нужно скопировать
+    /// @param end итератор указывающий на конец массива, данные которого нужно скопировать
+    template <class U>
+    void Insert(U* begin, U* end) {
+        u64 count = end - begin;
+        if (!count) return;
+
+        if (!capacity && !size) {
+            Resize(count);
+        } else {
+            u32 free = capacity - size;
+            if (free < count) {
+                Reserve(count - free);
+            }
+        }
+
+        for (; begin != end; begin++, size++) {
+            data[size] = *begin;
+        }
     }
 
     /// @brief Достает выбранный элемент.
