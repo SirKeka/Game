@@ -327,6 +327,11 @@ void* MemorySystem::CopyMem(void *dest, const void *source, u64 bytes)
     return std::memmove(dest, source, bytes);
 }
 
+bool MemorySystem::Compare(const void *buf1, const void *buf2, u64 size)
+{
+    return std::memcmp(buf1, buf2, size) == 0;
+}
+
 void *MemorySystem::SetMemory(void *dest, i32 value, u64 bytes)
 {
     return std::memset(dest, value, bytes);
