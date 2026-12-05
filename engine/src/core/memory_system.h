@@ -198,6 +198,13 @@ public:
     static void* CopyMem(void* dest, const void* source, u64 bytes);
 
     /// @brief 
+    /// @param buf1 
+    /// @param buf2 
+    /// @param size 
+    /// @return 
+    static bool Compare(const void* buf1, const void* buf2, u64 size);
+
+    /// @brief 
     /// @param ptr значение указателя которое присваевается новому указателю
     /// @return 
     //MAPI static void* ptrMove(void* ptr);
