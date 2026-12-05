@@ -26,7 +26,7 @@ public:
         };
     };
 
-	constexpr Quaternion() : x(), y(), z(), w() {}
+	constexpr Quaternion() = default; //: x(), y(), z(), w() {}
 	constexpr Quaternion(f32 x, f32 y, f32 z, f32 w) : x(x), y(y), z(z), w(w) {}
 	constexpr Quaternion(const FVec3& v, f32 s) : x(v.x), y(v.y), z(v.z), w(s) {}
 	/// @brief 
