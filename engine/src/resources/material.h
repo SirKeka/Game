@@ -2,6 +2,7 @@
 #include "shader.h"
 #include "texture.h"
 #include "math/matrix4d.h"
+#include "containers/hashed_fixed_string.h"
 
 struct MaterialConfig;
 
@@ -71,7 +72,7 @@ struct Material {
         FVec4 padding2;
     };
 
-    char name[STACK_NAME_MAX_LENGTH]; // Имя материала.
+    HashedFixedString<STACK_NAME_MAX_LENGTH> name; // Имя материала.
     DArray<TextureMap> maps;             // Массив текстурных карт.
     u32 id {INVALID::ID};                // Идентификатор материала.
     u32 generation;                      // Генерация(поколение) материала. Увеличивается каждый раз при изменении материала.

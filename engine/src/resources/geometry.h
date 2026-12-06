@@ -1,6 +1,6 @@
 #pragma once
 #include "resource_constants.h"
-// #include "containers/mstring.h"
+#include "containers/hashed_fixed_string.h"
 #include "math/extents.h"
 
 struct Material;
@@ -36,7 +36,7 @@ struct Geometry {
     void* indices                {nullptr}; // Данные вершин
     u64 IndexBufferOffset {INVALID::U64ID}; // Смещение от начала буфера индексов.
 
-    char name[STACK_NAME_MAX_LENGTH]{};
+    HashedFixedString<STACK_NAME_MAX_LENGTH> name{};
     Material* material{nullptr};
 
     constexpr Geometry(const char* name) { MemorySystem::CopyMem(this->name, name, STACK_NAME_MAX_LENGTH); }
