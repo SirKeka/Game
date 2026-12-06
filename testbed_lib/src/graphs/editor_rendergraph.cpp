@@ -39,9 +39,9 @@ bool EditorRendergraph::Initialize()
     return LoadResource();
 }
 
-bool EditorRendergraph::FramePrepare(FrameData &rFrameData, Camera &CurrentCamera, Viewport &CurrentViewport, SimpleScene &scene, u32 RenderMode)
+bool EditorRendergraph::FramePrepare(FrameData &rFrameData, Camera &CurrentCamera, Viewport &CurrentViewport, Scene &scene, u32 RenderMode)
 {
-    if (scene.state == SimpleScene::State::Loaded) {
+    if (scene.state == Scene::State::Loaded) {
         if (gizmo) {
             gizmo->PrepareRenderFrame(rFrameData);
         }

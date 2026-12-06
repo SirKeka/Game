@@ -50,7 +50,7 @@ public:
 
     VulkanDevice device;                                // Устройство Vulkan.
     VulkanSwapchain swapchain;                          // Цепочка подкачки.
-    RenderBuffer staging;                               // Многоразовый промежуточный буфер для передачи данных из ресурса в буфер, предназначенный только для графического процессора.
+    RenderBuffer staging[2];                            // Многоразовые промежуточные буферы (по одному на каждый кадр в процессе обработки) для передачи данных из ресурса в буфер, доступный только для графического процессора (GPU).
     DArray<VulkanCommandBuffer> GraphicsCommandBuffers; // Буферы графических команд, по одному на кадр.
     DArray<VkSemaphore> ImageAvailableSemaphores;       // Семафоры, используемые для обозначения доступности изображения, по одному на кадр.
     DArray<VkSemaphore> QueueCompleteSemaphores;        // Семафоры, используемые для обозначения доступности очереди, по одному на кадр.

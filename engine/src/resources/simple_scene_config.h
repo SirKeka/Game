@@ -31,9 +31,7 @@ struct PointLightSimpleSceneConfig
 
 struct MeshConfig
 {
-    MString name;
     MString ResourceName;
-    MString ParentName;       // опционально
     Transform transform;
     u16 GeometryCount;
     struct GeometryConfig* GConfigs;

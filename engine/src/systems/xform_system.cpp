@@ -416,6 +416,15 @@ Handle XformSystem::HandleCreate()
     return handle;
 }
 
+void XformSystem::HandleDestroy(Handle &t)
+{
+    if (t.HandleIndex != INVALID::ID) {
+        ids[t.HandleIndex].UniqueID = INVALID::U64ID;
+    }
+
+    t.Invalidate();
+}
+
 bool XformSystem::ValidateHandle(Handle handle)
 {
     if (handle.IsInvalid()) {

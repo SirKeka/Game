@@ -32,7 +32,7 @@ ResourceSystem* ResourceSystem::Initialize(u64& MemoryRequirement, void* memory,
         RegisterLoaders();
     }
 
-    MINFO("Система ресурсов инициализируется с использованием базового пути '%s'.", state->AssetBasePath);
+    MINFO("Система ресурсов инициализируется с использованием базового пути '%s'.", state->AssetBasePath.c_str());
 
     return state;
 }
@@ -114,14 +114,14 @@ void ResourceSystem::Unload(T &resource)
     }
 }
 
-const char* ResourceSystem::BasePath()
+const MString& ResourceSystem::BasePath()
 {
     if (state && state->AssetBasePath) {
         return state->AssetBasePath;
     }     
     
     MERROR("ResourceSystem::BasePath вызывается перед инициализацией и возвращает пустую строку.");
-    return "";
+    return MString();
 }
 
 MString ResourceSystem::TypePath(u16 ResourceType)
@@ -130,9 +130,9 @@ MString ResourceSystem::TypePath(u16 ResourceType)
         // Выбор загрузчика.
         ResourceLoader& loader = state->RegisteredLoaders[ResourceType];
         if (loader.id != INVALID::ID && loader.type == ResourceType) {
-            u32 size = loader.TypePath.Length() + MString::Length(state->AssetBasePath) + 3;
+            u32 size = loader.TypePath.Length() + state->AssetBasePath.Length() + 3;
             char *CombinedPath = (char*)MemorySystem::Allocate(sizeof(char) * size, Memory::String);
-            MString::Format(CombinedPath, "%s/%s/", state->AssetBasePath, loader.TypePath.c_str());
+            MString::Format(CombinedPath, "%s/%s/", state->AssetBasePath.c_str(), loader.TypePath.c_str());
             // ЗАДАЧА: Возвращать временную строку
             return MString(size, CombinedPath);
         }

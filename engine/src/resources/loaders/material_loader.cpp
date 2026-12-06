@@ -14,7 +14,7 @@ enum class MaterialParseMode {
         return false;                                                                                                                       \
     }
 
-static bool MaterialParseFilter(Substring TrimmedValue, Substring TrimmedVarName, MaterialParseMode ParseMode, TextureFilterMode &filter) {
+static bool MaterialParseFilter(const Substring& TrimmedValue, const Substring& TrimmedVarName, MaterialParseMode ParseMode, TextureFilterMode &filter) {
     MATERIAL_PARSE_VERIFY_MODE(MaterialParseMode::Map, ParseMode, SU_Arg(TrimmedVarName), "map");
     if (TrimmedValue.Comparei("linear")) {
         filter = TextureFilterMode::Linear;
@@ -27,7 +27,7 @@ static bool MaterialParseFilter(Substring TrimmedValue, Substring TrimmedVarName
     return true;
 }
 
-static bool MaterialParseRepeat(Substring TrimmedValue, Substring TrimmedVarName, MaterialParseMode ParseMode, TextureRepeat &repeat) {
+static bool MaterialParseRepeat(const Substring& TrimmedValue, const Substring& TrimmedVarName, MaterialParseMode ParseMode, TextureRepeat &repeat) {
     MATERIAL_PARSE_VERIFY_MODE(MaterialParseMode::Map, ParseMode, SU_Arg(TrimmedVarName), "map");
     if (TrimmedValue.Comparei("repeat")) {
         repeat = TextureRepeat::Repeat;
@@ -44,7 +44,7 @@ static bool MaterialParseRepeat(Substring TrimmedValue, Substring TrimmedVarName
     return true;
 }
 
-static void MaterialPropAssignValue(Material::ConfigProp *prop, Substring value) {
+static void MaterialPropAssignValue(Material::ConfigProp *prop, const Substring& value) {
     switch (prop->type) {
         case ShaderUniformType::Float32:
             value.ToF32(prop->ValueF32);
@@ -99,14 +99,14 @@ static void MaterialPropAssignValue(Material::ConfigProp *prop, Substring value)
     }
 }
 
-constexpr static void ConfigPropCreate(Material::ConfigProp* prop, const char *name, ShaderUniformType type, Substring value)
+constexpr static void ConfigPropCreate(Material::ConfigProp* prop, const char *name, ShaderUniformType type, const Substring& value)
 {
     prop->name = name;
     prop->type = type;
     MaterialPropAssignValue(prop, value);
 }
 
-static ShaderUniformType MaterialParsePropType(Substring& strval) {
+static ShaderUniformType MaterialParsePropType(const Substring&& strval) {
     if (strval.Comparei("f32") || strval.Comparei("vec1")) {
         return ShaderUniformType::Float32;
     } else if (strval.Comparei("vec2")) {

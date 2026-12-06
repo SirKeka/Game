@@ -394,7 +394,7 @@ void GeometrySystem::DestroyGeometry(Geometry *geometry)
 
     geometry->id = INVALID::ID; 
     geometry->generation = INVALID::U16ID; 
-    MemorySystem::ZeroMem(geometry->name, GEOMETRY_NAME_MAX_LENGTH);
+    MemorySystem::ZeroMem(geometry->name, STACK_NAME_MAX_LENGTH);
     if (geometry->material && MString::Length(geometry->material->name) > 0) {
     MaterialSystem::Release(geometry->material->name);
     geometry->material = nullptr;

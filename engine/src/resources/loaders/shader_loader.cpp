@@ -123,7 +123,7 @@ bool ResourceLoader::Load(const char *name, void* params, ShaderResource &OutRes
                 data.CullMode = FaceCullMode::None;
             }
         } else if (TrimmedVarName.Comparei("topology")) {
-            DArray<Substring> topologies{true};
+            DArray<Substring> topologies{ AllocatorType::Temp };
             u32 count = TrimmedValue.Split(',', topologies, true, true);
             // Если записей нет, по умолчанию используется список треугольников, так как это наиболее распространенный вариант.
             if (count > 0) {

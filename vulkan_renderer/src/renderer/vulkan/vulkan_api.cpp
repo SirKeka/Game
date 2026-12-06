@@ -200,9 +200,6 @@ bool VulkanAPI::CreateVulkanAllocator(VkAllocationCallbacks* callbacks) {
 #endif // MVULKAN_USE_CUSTOM_ALLOCATOR == 1
 
 VulkanAPI::VulkanAPI() : 
-ApiMajor(),
-ApiMinor(),
-ApiPatch(),
 // FrameDeltaTime(),
 // Просто установите некоторые значения по умолчанию для буфера кадра на данный момент.
 // На самом деле неважно, что это, потому что они будут переопределены, но они необходимы для создания цепочки обмена.
@@ -218,7 +215,9 @@ DebugMessenger(),
 #endif
 
 device(), swapchain(),
-staging("staging", RenderBufferType::Staging, RenderBuffer::AllocationType::Linear, 512 * 1000 * 1000), 
+// Промежуточные буферы — по одному на каждый кадр, находящийся в процессе обработки.
+staging{ ("staging", RenderBufferType::Staging, RenderBuffer::AllocationType::Linear, 512 * 1000 * 1000),
+         ("staging", RenderBufferType::Staging, RenderBuffer::AllocationType::Linear, 512 * 1000 * 1000) }, 
 GraphicsCommandBuffers(),
 ImageAvailableSemaphores(),
 QueueCompleteSemaphores(),
@@ -237,8 +236,9 @@ VulkanAPI::~VulkanAPI()
 
     // Уничтожать в порядке, обратном порядку создания.
 
-    RenderBufferDestroy(staging);
-
+    RenderBufferDestroy(staging[0]);
+    RenderBufferDestroy(staging[1]);
+    
     // Синхронизация объектов
     for (u8 i = 0; i < swapchain.MaxFramesInFlight; ++i) {
         if (ImageAvailableSemaphores[i]) {
@@ -498,12 +498,13 @@ bool VulkanAPI::Initialize(const RenderingConfig &config, u8 &OutWindowRenderTar
         VK_CHECK(vkCreateFence(device.LogicalDevice, &FenceCreateInfo, allocator, &InFlightFences[i]));
     }
 
-    // Промежуточный буфер
-    if (!RenderBufferCreate(staging)) {
+    // Промежуточные буферы — по одному на каждый кадр, находящийся в процессе обработки.
+    if (!RenderBufferCreate(staging[0]) || !RenderBufferCreate(staging[1])) {
         MERROR("Ошибка создания промежуточного буфера.")
         return false;
     }
-    RenderBufferBind(staging, 0);
+    RenderBufferBind(staging[0], 0);
+    RenderBufferBind(staging[1], 0);
 
     // Создайте компилятор шейдеров для использования.
     ShaderCompiler = shaderc_compiler_initialize();
@@ -559,9 +560,6 @@ bool VulkanAPI::PrepareFrame(const FrameData& rFrameData)
         return false;
     }
 
-    // Сбросить промежуточный буфер.
-    staging.Clear(false);
-
     // Проверьте, был ли изменен размер фреймбуфера. Если это так, необходимо создать новую цепочку подкачки.
     // Также включите проверку изменения вертикальной синхронизации.
     if (FramebufferSizeGeneration != FramebufferSizeLastGeneration || RenderFlagChanged) {
@@ -613,6 +611,12 @@ bool VulkanAPI::PrepareFrame(const FrameData& rFrameData)
 
     // Сбросьте ограждение для использования в следующем кадре.
     VK_CHECK(vkResetFences(device.LogicalDevice, 1, &InFlightFences[CurrentFrame]));
+
+    // Сбросить промежуточный буфер.
+    if (!staging[CurrentFrame].Clear(false)) {
+        MERROR("Не удалось очистить промежуточный буфер.");
+        return false;
+    }
 
     return true;
 }
@@ -1110,8 +1114,8 @@ void VulkanAPI::TextureWriteData(Texture *texture, u32 offset, u32 size, const u
 
     // Промежуточный буфер    209761968
     u64 StagingOffset = 0; // 256000000
-    staging.Allocate(size, StagingOffset);
-    RenderBufferLoadRange(staging, StagingOffset, size, pixels, true); 
+    staging[CurrentFrame].Allocate(size, StagingOffset);
+    RenderBufferLoadRange(staging[CurrentFrame], StagingOffset, size, pixels, true); 
 
     VulkanCommandBuffer TempBuffer;
     TempBuffer.AllocateAndBeginSingleUse(this, device.GraphicsCommandPool);
@@ -1121,7 +1125,7 @@ void VulkanAPI::TextureWriteData(Texture *texture, u32 offset, u32 size, const u
     image->TransitionLayout(this, TempBuffer, ImageFormat, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
 
     // Скопируйте данные из буфера.
-    image->CopyFromBuffer(this, ((VulkanBuffer*)staging.data)->handle, StagingOffset, TempBuffer);
+    image->CopyFromBuffer(this, ((VulkanBuffer*)staging[CurrentFrame].data)->handle, StagingOffset, TempBuffer);
     if (texture->MipLevels <= 1 || !image->GenerateMipMaps(this, TempBuffer)) {
         // Если генерация MIP не требуется или не удалась, вернитесь к обычному переходу.
         // Переход от оптимального для приема данных к оптимальному макету, доступному только для чтения шейдеров.
@@ -3221,11 +3225,11 @@ bool VulkanAPI::RenderBufferLoadRange(RenderBuffer &buffer, u64 offset, u64 size
 
         // Загрузите данные в промежуточный буфер.
         u64 StagingOffset = 0;
-        staging.Allocate(size, StagingOffset);
-        RenderBufferLoadRange(staging, StagingOffset, size, data, IncludeInFrameWorkload);
+        staging[CurrentFrame].Allocate(size, StagingOffset);
+        RenderBufferLoadRange(staging[CurrentFrame], StagingOffset, size, data, IncludeInFrameWorkload);
 
         // Выполните копирование из промежуточного буфера в локальный буфер устройства.
-        RenderBufferCopyRange(staging, StagingOffset, buffer, offset, size, IncludeInFrameWorkload);
+        RenderBufferCopyRange(staging[CurrentFrame], StagingOffset, buffer, offset, size, IncludeInFrameWorkload);
 
     } else {
         // Если промежуточный буфер не нужен, отобразите/скопируйте/отмените отображение.

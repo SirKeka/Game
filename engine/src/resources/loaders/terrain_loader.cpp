@@ -2,7 +2,7 @@
 #include "systems/resource_system.h"
 #include "math/math.h"
 
-bool ResourceLoader::Load(const char *name, void *params, TerrainResource &OutResource) 
+bool ResourceLoader::Load(const MString &name, void *params, TerrainResource &OutResource) 
 {
     if (!name) {
         return false;
@@ -11,13 +11,11 @@ bool ResourceLoader::Load(const char *name, void *params, TerrainResource &OutRe
     // ЗАДАЧА: бинарный формат
     const char* FormatStr = "%s/%s/%s%s";
     char FullFilePath[512];
-    MString::Format(FullFilePath, FormatStr, ResourceSystem::BasePath(), TypePath.c_str(), name, ".mterrain");
+    MString::Format(FullFilePath, FormatStr, ResourceSystem::BasePath(), TypePath.c_str(), name.c_str(), ".mterrain");
 
     FileHandle f;
     if (!Filesystem::Open(FullFilePath, FileModes::Read, false, f)) {
-        MERROR(
-            "TerrainLoad - невозможно открыть файл Terrain для чтения: '%s'.",
-            FullFilePath);
+        MERROR("TerrainLoad - невозможно открыть файл Terrain для чтения: '%s'.", FullFilePath);
         return false;
     }
 

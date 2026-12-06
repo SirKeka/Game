@@ -37,6 +37,7 @@ bool GameConfigureRenderViews(ApplicationConfig& config);
 void ApplicationRegisterEvents(Application& app);
 void ApplicationUnregisterEvents(Application& app);
 static bool LoadMainScene(Application* app);
+static bool SaveMainScene(Application* app);
 static bool CreateRendergraph(Application& app);
 
 void Game::ClearDebugObjects() 
@@ -136,7 +137,7 @@ static bool GameOnDebugEvent(u16 code, void *sender, void *ListenerInst, const E
         return true;
     }
     case EventSystem::DEBUG1: {
-        if (state->MainScene.state < SimpleScene::State::Loading) {
+        if (state->MainScene.state < Scene::State::Loading) {
             MDEBUG("Загрузка основной сцены...");
             
             if (!LoadMainScene(GameInst)) {
@@ -146,7 +147,7 @@ static bool GameOnDebugEvent(u16 code, void *sender, void *ListenerInst, const E
         return true;
     }
     case EventSystem::DEBUG2: {
-        if (state->MainScene.state == SimpleScene::State::Loaded) {
+        if (state->MainScene.state == Scene::State::Loaded) {
             MDEBUG("Выгрузка сцены...");
             state->MainScene.Unload(false);
             state->ClearDebugObjects();
@@ -158,6 +159,16 @@ static bool GameOnDebugEvent(u16 code, void *sender, void *ListenerInst, const E
     case EventSystem::DEBUG3: {
 
     }
+    case EventSystem::DEBUG5: {
+        if (state->MainScene.state >= Scene::State::Loading) {
+            MDEBUG("Сохранение основной сцены...");
+            if (!SaveMainScene(GameInst)) {
+                MERROR("Ошибка при сохранении основной сцены");
+            }
+        }
+        return true;
+    }
+
     default:
         return false;
     }
@@ -213,7 +224,7 @@ static bool GameOnButton(u16 code, void* sender, void* ListenerInst, const Event
                 auto state = (Game*)ListenerInst;
 
                 // Если сцена не загружена, не делайте ничего другого.
-                if (state->MainScene.state < SimpleScene::State::Loaded) {
+                if (state->MainScene.state < Scene::State::Loaded) {
                     return false;
                 }
 
@@ -240,7 +251,8 @@ static bool GameOnButton(u16 code, void* sender, void* ListenerInst, const Event
                     if (state->MainScene.Raycast(ray, RayResult)) {
                         const u32 HitCount = RayResult.hits.Length();
                         for (u32 i = 0; i < HitCount; ++i) {
-                            auto& hit = RayResult.hits[i];
+                            RaycastHit& hit = RayResult.hits[i];
+                            // ЗАДАЧА: Использовать индекс дескриптора для идентификации?
                             MINFO("Попадание! id: %u, дистанция: %f", hit.UniqueID, hit.distance);
 
                             // Создайте линию отладки в точке начала и конца луча (на пересечении).
@@ -580,8 +592,8 @@ bool ApplicationUpdate(Application& app, const FrameData& rFrameData)
     f32 NearClip = ViewViewport.NearClip;
     f32 FarClip = ViewViewport.FarClip;
 
-    SimpleScene& scene = state->MainScene;
-    if (scene.state >= SimpleScene::State::Loaded) {
+    Scene& scene = state->MainScene;
+    if (scene.state >= Scene::State::Loaded) {
         if (!scene.Update(rFrameData)) {
             MWARN("Не удалось обновить основную сцену.");
         }
@@ -811,7 +823,7 @@ void ApplicationShutdown(Application& app)
     auto state = (Game*)app.state;
     state->running = false;
 
-    if (state->MainScene.state == SimpleScene::State::Loaded) {
+    if (state->MainScene.state == Scene::State::Loaded) {
         MDEBUG("Выгрузка сцены...");
 
         state->MainScene.Unload(true);
@@ -928,6 +940,11 @@ bool LoadMainScene(Application *app)
 
     // Фактически загрузить сцену.
     return state->MainScene.Load();
+}
+
+bool SaveMainScene(Application *app)
+{
+    return false;
 }
 
 bool CreateRendergraph(Application &app)

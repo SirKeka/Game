@@ -3,8 +3,6 @@
 #include "texture.h"
 #include "math/matrix4d.h"
 
-#define MATERIAL_NAME_MAX_LENGTH 256    // Максимальная длина имени материала.
-
 struct MaterialConfig;
 
 /// @brief Материал, который отображает различные свойства поверхности в окружающем мире, 
@@ -73,7 +71,7 @@ struct Material {
         FVec4 padding2;
     };
 
-    char name[MATERIAL_NAME_MAX_LENGTH]; // Имя материала.
+    char name[STACK_NAME_MAX_LENGTH]; // Имя материала.
     DArray<TextureMap> maps;             // Массив текстурных карт.
     u32 id {INVALID::ID};                // Идентификатор материала.
     u32 generation;                      // Генерация(поколение) материала. Увеличивается каждый раз при изменении материала.

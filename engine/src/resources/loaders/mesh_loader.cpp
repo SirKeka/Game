@@ -35,7 +35,7 @@ struct MeshGroupData
     DArray<Face> faces;
 
     constexpr MeshGroupData() : faces() {}
-    constexpr MeshGroupData(u32 size) : faces(size) {}
+    constexpr MeshGroupData(u32 size) : faces() { faces.Reserve(size); }
     constexpr MeshGroupData(const MeshGroupData& mgd) : faces(mgd.faces) {}
     constexpr MeshGroupData(MeshGroupData&& mgd) : faces(std::move(mgd.faces)) {}
     constexpr MeshGroupData& operator=(const MeshGroupData& mgd) { 

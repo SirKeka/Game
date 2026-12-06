@@ -1,14 +1,9 @@
 #pragma once
-#include "containers/mstring.h"
+#include "resource_constants.h"
+// #include "containers/mstring.h"
 #include "math/extents.h"
-#include "math/vertex.h"
-#include "material.h"
 
-constexpr int GEOMETRY_NAME_MAX_LENGTH = 256;
-
-// Максимальное количество одновременно загружаемых геометрий
-// ЗАДАЧА: сделать настраиваемым
-constexpr int VULKAN_MAX_GEOMETRY_COUNT = 4096;
+struct Material;
 
 /// @brief Структура хранящая данные для геометрии
 /// @param u32_id Идентификатор геометрии
@@ -26,27 +21,25 @@ constexpr int VULKAN_MAX_GEOMETRY_COUNT = 4096;
 /// @param char_name[] Имя геометрии
 /// @param Material*_material Указатель на материал геометрии
 struct Geometry {
-    u32 id;                 // Идентификатор геометрии
-    u16 generation;         // Генерация геометрии. Увеличивается каждый раз при изменении геометрии.
-    FVec3 center;           // Центр геометрии в локальных координатах.
-    Extents3D extents;      // Протяженность геометрии в локальных координатах.
+    u32 id                              {}; // Идентификатор геометрии
+    u16 generation        {INVALID::U16ID}; // Генерация геометрии. Увеличивается каждый раз при изменении геометрии.
+    FVec3 center                        {}; // Центр геометрии в локальных координатах.
+    Extents3D extents                   {}; // Протяженность геометрии в локальных координатах.
 
-    u32 VertexCount;        // Количество вершин данной герметрии
-    u32 VertexElementSize;  // Размер каждой вершины.
-    void* vertices;         // Данные вершин
-    u64 VertexBufferOffset; // Смещение от начала буфера вершин.
+    u32 VertexCount                     {}; // Количество вершин данной герметрии
+    u32 VertexElementSize               {}; // Размер каждой вершины.
+    void* vertices               {nullptr}; // Данные вершин
+    u64 VertexBufferOffset{INVALID::U64ID}; // Смещение от начала буфера вершин.
 
-    u32 IndexCount;         // Количество вершин в данной геометрии
-    u32 IndexElementSize;   // Размер одной вершины
-    void* indices;          // Данные вершин
-    u64 IndexBufferOffset;  // Смещение от начала буфера индексов.
+    u32 IndexCount                      {}; // Количество вершин в данной геометрии
+    u32 IndexElementSize                {}; // Размер одной вершины
+    void* indices                {nullptr}; // Данные вершин
+    u64 IndexBufferOffset {INVALID::U64ID}; // Смещение от начала буфера индексов.
 
-    char name[GEOMETRY_NAME_MAX_LENGTH]{};
+    char name[STACK_NAME_MAX_LENGTH]{};
     Material* material{nullptr};
 
-    constexpr Geometry() : id(), generation(INVALID::U16ID), center(), extents(), VertexCount(), VertexElementSize(), vertices(), 
-                           VertexBufferOffset(INVALID::U64ID), IndexCount(), IndexElementSize(), indices(), IndexBufferOffset(INVALID::U64ID) {}
-    constexpr Geometry(const char* name) : id(), generation(INVALID::U16ID), material(nullptr) { MemorySystem::CopyMem(this->name, name, GEOMETRY_NAME_MAX_LENGTH); }
+    constexpr Geometry(const char* name) { MemorySystem::CopyMem(this->name, name, STACK_NAME_MAX_LENGTH); }
 
     void* operator new[](u64 size) { return MemorySystem::Allocate(size, Memory::Array); }
     void operator delete[](void* ptr, u64 size) { MemorySystem::Free(ptr, size, Memory::Array); }
@@ -65,14 +58,14 @@ struct Geometry {
 /// @param FVec3_MinExtents 
 /// @param FVec3_MaxExtents 
 struct MAPI GeometryConfig {
-    u32 VertexSize;
-    u32 VertexCount;
-    void* vertices;
-    u32 IndexSize;
-    u32 IndexCount;
-    u32* indices;
-    char name[GEOMETRY_NAME_MAX_LENGTH];
-    char MaterialName[MATERIAL_NAME_MAX_LENGTH];
+    u32 VertexSize{};
+    u32 VertexCount{};
+    void* vertices{};
+    u32 IndexSize{};
+    u32 IndexCount{};
+    u32* indices{};
+    char name[STACK_NAME_MAX_LENGTH]{};
+    char MaterialName[STACK_NAME_MAX_LENGTH]{};
 
     FVec3 center{};
     FVec3 MinExtents{};

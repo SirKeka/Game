@@ -5,7 +5,7 @@
 class Camera;
 struct FrameData;
 struct Gizmo;
-struct SimpleScene;
+struct Scene;
 struct Viewport;
 
 struct EditorRendergraphConfig {
@@ -21,7 +21,7 @@ struct MAPI EditorRendergraph : public Rendergraph
 
     bool Initialize();
     bool Update(FrameData& rFrameData) { return true; }
-    bool FramePrepare(FrameData& rFrameData, Camera& CurrentCamera, Viewport& CurrentViewport, SimpleScene& scene, u32 RenderMode);
+    bool FramePrepare(FrameData& rFrameData, Camera& CurrentCamera, Viewport& CurrentViewport, Scene& scene, u32 RenderMode);
 
     void SetGizmo(Gizmo& gizmo) { this->gizmo = &gizmo; }
 };

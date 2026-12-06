@@ -246,7 +246,7 @@ namespace Math
             .IndexCount = 6,
             .indices = (u32*)MemorySystem::Allocate(OutConfig.IndexSize * OutConfig.IndexCount, Memory::Renderer)
         };
-        MString::Copy(OutConfig.name, name, GEOMETRY_NAME_MAX_LENGTH);
+        MString::Copy(OutConfig.name, name, STACK_NAME_MAX_LENGTH);
 
         auto uiverts = (Vertex2D*)OutConfig.vertices;
         uiverts[0].texcoord.x = TxMin;  //

@@ -1,4 +1,4 @@
-#include "simple_scene.h"
+#include "scene.h"
 #include "core/frame_data.h"
 #include "core/systems_manager.h"
 #include "math/frustrum.h"
@@ -48,7 +48,7 @@ static i32 GeometryDistanceCompare(void* a, void* b) {
     return 0;
 }
 
-bool SimpleScene::Create(SimpleSceneConfig *config)
+bool Scene::Create(SimpleSceneConfig *config)
 {
     enabled = false;
     state = State::Uninitialized;
@@ -77,12 +77,12 @@ bool SimpleScene::Create(SimpleSceneConfig *config)
     return true;
 }
 
-bool SimpleScene::Destroy()
+bool Scene::Destroy()
 {
     return true;
 }
 
-bool SimpleScene::Initialize()
+bool Scene::Initialize()
 {
     // Конфигурация процесса и иерархия настройки.
     if (config) {
@@ -280,7 +280,7 @@ bool SimpleScene::Initialize()
     return true;
 }
 
-bool SimpleScene::Load()
+bool Scene::Load()
 {
     // Обновите состояние, чтобы показать, что сцена в данный момент загружается.
     state = State::Loading;
@@ -353,7 +353,7 @@ bool SimpleScene::Load()
     return true;
 }
 
-bool SimpleScene::Unload(bool immediate)
+bool Scene::Unload(bool immediate)
 {
     if (immediate) {
         state = State::Unloading;
@@ -366,7 +366,7 @@ bool SimpleScene::Unload(bool immediate)
     return true;
 }
 
-bool SimpleScene::Update(const FrameData &rFrameData)
+bool Scene::Update(const FrameData &rFrameData)
 {
     if (state == State::Unloading) {
         ActualUnload();
@@ -445,7 +445,7 @@ bool SimpleScene::Update(const FrameData &rFrameData)
     return true;
 }
 
-void SimpleScene::RenderFramePrepare(const FrameData &rFrameData)
+void Scene::RenderFramePrepare(const FrameData &rFrameData)
 {
     if (state >= State::Loaded) {
         if (DirLight && DirLight->DebugData) {
@@ -477,7 +477,7 @@ void SimpleScene::RenderFramePrepare(const FrameData &rFrameData)
     }
 }
 
-void SimpleScene::UpdateLODfromViewPosition(FVec3 ViewPosition, f32 NearClip, f32 FarClip, const FrameData &rFrameData)
+void Scene::UpdateLODfromViewPosition(FVec3 ViewPosition, f32 NearClip, f32 FarClip, const FrameData &rFrameData)
 {
     if (state >= State::Loaded) {
     u32 TerrainCount = terrains.Length();
@@ -526,7 +526,7 @@ void SimpleScene::UpdateLODfromViewPosition(FVec3 ViewPosition, f32 NearClip, f3
     }
 }
 
-bool SimpleScene::AddDirectionalLight(const char* name, DirectionalLight &light)
+bool Scene::AddDirectionalLight(const char* name, DirectionalLight &light)
 {
     auto lightSys = (LightSystem*)SystemsManager::GetState(SystemsManager::Light);
     if (DirLight) {
@@ -590,7 +590,7 @@ bool SimpleScene::AddDirectionalLight(const char* name, DirectionalLight &light)
     return true;
 }
 
-bool SimpleScene::AddPointLight(const char* name, PointLight &light)
+bool Scene::AddPointLight(const char* name, PointLight &light)
 {
     if (!((LightSystem*)SystemsManager::GetState(SystemsManager::Light))->AddPoint(&light)) {
         MERROR("Не удалось добавить точечный источник света в сцену (сбой добавления системы освещения, проверьте журналы).");
@@ -628,7 +628,7 @@ bool SimpleScene::AddPointLight(const char* name, PointLight &light)
     return true;
 }
 
-bool SimpleScene::AddMesh(const char* name, Mesh &m)
+bool Scene::AddMesh(const char* name, Mesh &m)
 {
     if (state > State::Initialized) {
         if (!m.Initialize()) {
@@ -649,7 +649,7 @@ bool SimpleScene::AddMesh(const char* name, Mesh &m)
     return true;
 }
 
-bool SimpleScene::AddSkybox(const char* name, Skybox &sb)
+bool Scene::AddSkybox(const char* name, Skybox &sb)
 {
     // ЗАДАЧА: если он уже существует, нужно ли что-то с ним делать?
     this->skybox = &sb;
@@ -672,17 +672,17 @@ bool SimpleScene::AddSkybox(const char* name, Skybox &sb)
     return true;
 }
 
-bool SimpleScene::AddTerrain(const char *name, Terrain &terrain)
+bool Scene::AddTerrain(const char *name, Terrain &terrain)
 {
 
-    if (state > SimpleScene::State::Initialized) {
+    if (state > Scene::State::Initialized) {
         if (!terrain.Initialize()) {
             MERROR("Не удалось инициализировать ландшафт.");
             return false;
         }
     }
 
-    if (state >= SimpleScene::State::Loaded) {
+    if (state >= Scene::State::Loaded) {
         if (!terrain.Load()) {
             MERROR("Не удалось загрузить ландшафт.");
             return false;
@@ -694,12 +694,12 @@ bool SimpleScene::AddTerrain(const char *name, Terrain &terrain)
     return true;
 }
 
-DirectionalLight *SimpleScene::GetDirectionalLight(const char *name)
+DirectionalLight *Scene::GetDirectionalLight(const char *name)
 {
     return DirLight;
 }
 
-PointLight *SimpleScene::GetPointLight(const char *name)
+PointLight *Scene::GetPointLight(const char *name)
 {
     const u32 pLightCount = PointLights.Length();
     for (u32 i = 0; i < pLightCount; i++) {
@@ -712,7 +712,7 @@ PointLight *SimpleScene::GetPointLight(const char *name)
     return nullptr;
 }
 
-Mesh *SimpleScene::GetMesh(const MString &name)
+Mesh *Scene::GetMesh(const MString &name)
 {
     const u32 MeshCount = meshes.Length();
     for (u32 i = 0; i < MeshCount; i++) {
@@ -725,12 +725,12 @@ Mesh *SimpleScene::GetMesh(const MString &name)
     return nullptr;
 }
 
-Skybox *SimpleScene::GetSkybox(const char *name)
+Skybox *Scene::GetSkybox(const char *name)
 {
     return skybox;
 }
 
-Terrain *SimpleScene::GetTerrain(const char *name)
+Terrain *Scene::GetTerrain(const char *name)
 {
     if (!name)
         return nullptr;
@@ -746,7 +746,7 @@ Terrain *SimpleScene::GetTerrain(const char *name)
     return nullptr;
 }
 
-Transform *SimpleScene::GetTransform(Identifier UniqueID)
+Transform *Scene::GetTransform(Identifier UniqueID)
 {
     const u32 MeshCount = meshes.Length();
     for (u32 i = 0; i < MeshCount; ++i) {
@@ -767,7 +767,7 @@ Transform *SimpleScene::GetTransform(Identifier UniqueID)
     return nullptr;
 }
 
-bool SimpleScene::RemoveDirectionalLight()
+bool Scene::RemoveDirectionalLight()
 {
     // if (!name) {
     //     return false;
@@ -799,7 +799,7 @@ bool SimpleScene::RemoveDirectionalLight()
     return true;
 }
 
-bool SimpleScene::RemovePointLight(const MString& name, PointLight& light)
+bool Scene::RemovePointLight(const MString& name, PointLight& light)
 {
     if (!name) {
         return false;
@@ -833,7 +833,7 @@ bool SimpleScene::RemovePointLight(const MString& name, PointLight& light)
     return false;
 }
 
-bool SimpleScene::RemoveMesh(const char* name)
+bool Scene::RemoveMesh(const char* name)
 {
     if (!name) {
         return false;
@@ -869,7 +869,7 @@ bool SimpleScene::RemoveMesh(const char* name)
     return false;
 }
 
-bool SimpleScene::RemoveSkybox(const char* name)
+bool Scene::RemoveSkybox(const char* name)
 {
     if (!name) {
         return false;
@@ -886,7 +886,7 @@ bool SimpleScene::RemoveSkybox(const char* name)
     return true;
 }
 
-bool SimpleScene::RemoveTerrain(const char *name)
+bool Scene::RemoveTerrain(const char *name)
 {
     if (!name)
         return false;
@@ -910,7 +910,7 @@ bool SimpleScene::RemoveTerrain(const char *name)
     return false;
 }
 
-bool SimpleScene::Raycast(const Ray &ray, RaycastResult &OutResult)
+bool Scene::Raycast(const Ray &ray, RaycastResult &OutResult)
 {
     if (state < State::Loaded) {
         return false;
@@ -960,7 +960,7 @@ bool SimpleScene::Raycast(const Ray &ray, RaycastResult &OutResult)
     return bool(OutResult.hits);
 }
 
-bool SimpleScene::DebugRenderDataQuery(/*u32 &DataCount, */DArray<GeometryRenderData> *DebugGeometries)
+bool Scene::DebugRenderDataQuery(/*u32 &DataCount, */DArray<GeometryRenderData> *DebugGeometries)
 {
     if (!DebugGeometries) {
         return false;
@@ -1024,9 +1024,9 @@ bool SimpleScene::DebugRenderDataQuery(/*u32 &DataCount, */DArray<GeometryRender
     return true;
 }
 
-bool SimpleScene::MeshRenderDataQuery(const Frustum &f, FVec3 center, FrameData &rFrameData, DArray<GeometryRenderData> &OutGeometries)
+bool Scene::MeshRenderDataQuery(const Frustum &f, FVec3 center, FrameData &rFrameData, DArray<GeometryRenderData> &OutGeometries)
 {
-    DArray<GeometryDistance> TransparentGeometries { true };
+    DArray<GeometryDistance> TransparentGeometries { AllocatorType::Temp };
     OutGeometries = DArray<GeometryRenderData>(rFrameData.FrameAllocator);
 
     u32 MeshCount = meshes.Length();
@@ -1140,9 +1140,9 @@ bool SimpleScene::MeshRenderDataQuery(const Frustum &f, FVec3 center, FrameData 
     return true;
 }
 
-bool SimpleScene::MeshRenderDataQueryFromLine(FVec3 direction, FVec3 center, f32 radius, FrameData &rFrameData, DArray<GeometryRenderData> &OutGeometries)
+bool Scene::MeshRenderDataQueryFromLine(FVec3 direction, FVec3 center, f32 radius, FrameData &rFrameData, DArray<GeometryRenderData> &OutGeometries)
 {
-    DArray<GeometryDistance> TransparentGeometries{ true };
+    DArray<GeometryDistance> TransparentGeometries{ AllocatorType::Temp };
     OutGeometries = DArray<GeometryRenderData>(rFrameData.FrameAllocator);
 
     u32 MeshCount = meshes.Length();
@@ -1222,7 +1222,7 @@ bool SimpleScene::MeshRenderDataQueryFromLine(FVec3 direction, FVec3 center, f32
     return true;
 }
 
-bool SimpleScene::TerrainRenderDataQuery(const Frustum &f, FVec3 center, FrameData &rFrameData, DArray<GeometryRenderData> &OutTerrainGeometries)
+bool Scene::TerrainRenderDataQuery(const Frustum &f, FVec3 center, FrameData &rFrameData, DArray<GeometryRenderData> &OutTerrainGeometries)
 {
     OutTerrainGeometries = DArray<GeometryRenderData>(rFrameData.FrameAllocator);
     u32 TerrainCount = terrains.Length();
@@ -1275,7 +1275,7 @@ bool SimpleScene::TerrainRenderDataQuery(const Frustum &f, FVec3 center, FrameDa
     return true;
 }
 
-bool SimpleScene::TerrainRenderDataQueryFromLine(FVec3 direction, FVec3 center, f32 radius, FrameData &rFrameData, DArray<GeometryRenderData> &OutTerrainGeometries)
+bool Scene::TerrainRenderDataQueryFromLine(FVec3 direction, FVec3 center, f32 radius, FrameData &rFrameData, DArray<GeometryRenderData> &OutTerrainGeometries)
 {
     OutTerrainGeometries = DArray<GeometryRenderData>(rFrameData.FrameAllocator);
     u32 TerrainCount = terrains.Length();
@@ -1324,7 +1324,7 @@ bool SimpleScene::TerrainRenderDataQueryFromLine(FVec3 direction, FVec3 center, 
     return true;
 }
 
-void SimpleScene::ActualUnload()
+void Scene::ActualUnload()
 {
     if (skybox) {
         if (!skybox->Unload()) {

@@ -24,8 +24,9 @@
 class UiElement;
 
 struct SelectedObject {
-    Identifier UniqueID;
-    Transform* xform;
+    Handle XformHandle;       
+    Handle NodeHandle;        
+    Handle XformParentHandle;
 };
 
 struct Game
@@ -45,7 +46,7 @@ struct Game
     f64 LastUpdateElapsed;
 
     // ЗАДАЧА: временно
-    SimpleScene MainScene;
+    Scene MainScene;
     bool MainSceneUnloadTriggered;
     Mesh meshes[10];
 

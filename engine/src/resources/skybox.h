@@ -1,22 +1,25 @@
 #pragma once
-#include "geometry.h"
+#include "resource_structs.h"
+
+
+struct Geometry;
 
 struct MAPI Skybox
 {
     /// @brief Конфигурация скайбокса
     /// @param const_char*_CubemapName имя кубической карты, которая будет использоваться для скайбокса.
-    /// @param GeometryConfig_GConfig конфигурация геометрии скайбокса
     struct Config {
         MString CubemapName;
-        GeometryConfig GConfig;
     };
 
     MString CubemapName;
     TextureMap cubemap;
+    GeometryConfig gconfig;
     struct Geometry* geometry;
     u64 RenderFrameNumber;  // Синхронизируется с текущим номером кадра рендерера, когда материал был применен к этому кадру.
     u32 InstanceID;
     u8 DrawIndex;           // Синхронизируется с текущим индексом отрисовки рендерера, когда материал был применен к этому кадру.
+    ResourceState state;
 
     /// @brief Указывает на то на какую геометрию рисуется небо Skybox - куб, Skydome - сфера или полусфера
     enum class Type : u8 { Skybox, Skydome } type; 

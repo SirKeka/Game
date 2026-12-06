@@ -5,7 +5,7 @@
 struct FrameData;
 class Camera;
 struct Viewport;
-struct SimpleScene;
+struct Scene;
 
 struct UiRendergraphConfig {
     u16 dummy;
@@ -19,6 +19,6 @@ struct MAPI UiRendergraph : public Rendergraph
 
     bool Initialize();
     bool Update(FrameData& rFrameData) { return true; }
-    bool FramePrepare(FrameData& rFrameData, Camera& CurrentCamera, Viewport& CurrentViewport, SimpleScene& scene, u32 RenderMode);
+    bool FramePrepare(FrameData& rFrameData, Camera& CurrentCamera, Viewport& CurrentViewport, Scene& scene, u32 RenderMode);
 };
 

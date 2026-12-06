@@ -5,7 +5,6 @@
 #include "math/vector2d_fwd.h"
 #include "math/vector3d_fwd.h"
 #include "math/vector4d_fwd.h"
-#include "math/transform.h"
 #include "geometry.h"
 
 /*
@@ -40,14 +39,17 @@ struct TerrainVertexData {
 struct Terrain {
     struct Config {
         MString name;
+        MString ResourceName;
+    };
+    
+    struct Resource {
+        MString name;
         u32 ChunkSize;
         u32 TileCountX;
         u32 TileCountZ;
         f32 TileScaleX; // Насколько велика каждая плитка по оси x.
         f32 TileScaleZ; // Насколько велика каждая плитка по оси z.
         f32 ScaleY;     // Максимальная высота сгенерированной местности.
-
-        Transform xform;
 
         u32 VertexDataLength;
         TerrainVertexData* VertexDatas;
@@ -84,7 +86,7 @@ struct Terrain {
     Identifier id;
     u32 generation;
     MString name;
-    Transform xform;
+    MString ResourceName;
     u32 TileCountX;
     u32 TileCountZ;
     f32 TileScaleX; // Насколько велика каждая плитка по оси x.
@@ -112,11 +114,12 @@ struct Terrain {
     Chunk *chunks;
 
     u8 LODcount;
+    ResourceState state;
 
     u32 MaterialCount;
     MString* MaterialNames; // DArray<MString>?
     
-    constexpr Terrain() : id(), generation(INVALID::ID), name(), xform(), TileCountX(), TileCountZ(), TileScaleX(), TileScaleZ(), ScaleY(), ChunkSize(),
+    constexpr Terrain() : id(), generation(INVALID::ID), name(), TileCountX(), TileCountZ(), TileScaleX(), TileScaleZ(), ScaleY(), ChunkSize(),
     VertexDataLength(), VertexDatas(), extents(), origin(), ChunkCount(), chunks(), LODcount(), MaterialCount(), MaterialNames(nullptr) {}
 
     MAPI bool Create(Config& config);

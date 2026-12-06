@@ -51,7 +51,7 @@ public:
 
     /// @brief Попытки получить путь к базовому активу для данного типа. Включает завершающий слэш '/'. Возвращает nullptr, если не найдено.
     /// @return Строка, содержащая базовый путь к активу для данного типа; в противном случае nullptr.
-    MAPI static const char* BasePath();
+    MAPI static const MString& BasePath();
 
     /// @brief Попытки получить путь к базовому активу для данного типа. Включает завершающий слэш '/'. Возвращает nullptr, если не найдено.
     /// @param ResourceType Тип ресурса для поиска.
@@ -59,7 +59,7 @@ public:
     MAPI static MString TypePath(u16 ResourceType);
 private:
     u32 MaxLoaderCount;
-    const char* AssetBasePath;              // Относительный базовый путь для активов.
+    MString AssetBasePath;              // Относительный базовый путь для активов.
 
     ResourceLoader* RegisteredLoaders;
 

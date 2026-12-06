@@ -329,7 +329,7 @@ Material* MaterialSystem::Acquire(const char* MaterialName, u32 MaterialCount, c
         // Создайте новый материал.
         #pragma region ПРИМЕЧАНИЕ: load_material, зависящий от ландшафта
         MemorySystem::ZeroMem(material, sizeof(Material));
-        MString::Copy(material->name, MaterialName, MATERIAL_NAME_MAX_LENGTH);
+        MString::Copy(material->name, MaterialName, STACK_NAME_MAX_LENGTH);
 
         Shader* SelectedShader = state->TerrainShader;
         material->ShaderID = SelectedShader->id;
@@ -462,8 +462,8 @@ void MaterialSystem::Release(const char *name)
 
         // Сделать копию имени, так как при уничтожении оно будет стерто 
         // (поскольку переданное имя обычно является указателем на фактическое имя материала).
-        char NameCopy[MATERIAL_NAME_MAX_LENGTH];
-        MString::Copy(NameCopy, name, MATERIAL_NAME_MAX_LENGTH);
+        char NameCopy[STACK_NAME_MAX_LENGTH];
+        MString::Copy(NameCopy, name, STACK_NAME_MAX_LENGTH);
 
         ref.ReferenceCount--;
         if (ref.ReferenceCount == 0 && ref.AutoRelease) {
@@ -771,7 +771,7 @@ static bool AssignMap(TextureMap& map, const Material::Map& config, const char* 
 bool MaterialSystem::CreateDefaultMaterial()
 {
     auto& dMaterial = state->DefaultMaterial;
-    MString::Copy(dMaterial.name, DEFAULT_MATERIAL_NAME, MATERIAL_NAME_MAX_LENGTH);
+    MString::Copy(dMaterial.name, DEFAULT_MATERIAL_NAME, STACK_NAME_MAX_LENGTH);
     dMaterial.id = INVALID::ID;
     dMaterial.type = Material::Type::PBR;
     dMaterial.generation = INVALID::ID;
@@ -851,7 +851,7 @@ bool MaterialSystem::CreateDefaultTerrainMaterial()
     dtm.id = INVALID::ID;
     dtm.type = Material::Type::Terrain;
     dtm.generation = INVALID::ID;
-    MString::Copy(dtm.name, DEFAULT_TERRAIN_MATERIAL_NAME, MATERIAL_NAME_MAX_LENGTH);
+    MString::Copy(dtm.name, DEFAULT_TERRAIN_MATERIAL_NAME, STACK_NAME_MAX_LENGTH);
 
     // По сути, это должно быть то же самое, что и материал по умолчанию, просто сопоставленный с «массивом» одного материала.
     dtm.PropertyStructSize = sizeof(Material::TerrainProperties);
@@ -926,7 +926,7 @@ bool MaterialSystem::LoadMaterial(const MaterialConfig &config, Material *materi
     MemorySystem::ZeroMem(material, sizeof(Material));
 
     // Название
-    MString::Copy(material->name, config.name.c_str(), MATERIAL_NAME_MAX_LENGTH);
+    MString::Copy(material->name, config.name.c_str(), STACK_NAME_MAX_LENGTH);
 
     material->type = config.type;
     Shader* SelectedShader = nullptr;

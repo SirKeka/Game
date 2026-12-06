@@ -79,16 +79,16 @@ struct MAPI ResourceLoader
 
     static bool ImageQueryProperties(const char* ImageName, i32& OutWidth, i32& OutHeight, i32& OutChannels, u32& OutMipLevels);
 
-    bool Load(const char* name, void* params,        TextResource& OutResource);
-    bool Load(const char* name, void* params,      BinaryResource& OutResource);
-    bool Load(const char* name, void* params,       ImageResource& OutResource);
-    bool Load(const char* name, void* params,    MaterialResource& OutResource);
-    bool Load(const char* name, void* params,        MeshResource& OutResource);
-    bool Load(const char* name, void* params,      ShaderResource& OutResource);
-    bool Load(const char* name, void* params,  BitmapFontResource& OutResource);
-    bool Load(const char* name, void* params,  SystemFontResource& OutResource);
-    bool Load(const char* name, void* params, SimpleSceneResource& OutResource);
-    bool Load(const char* name, void* params,     TerrainResource& OutResource);
+    bool Load(const char* name,    void* params,        TextResource& OutResource);
+    bool Load(const char* name,    void* params,      BinaryResource& OutResource);
+    bool Load(const char* name,    void* params,       ImageResource& OutResource);
+    bool Load(const char* name,    void* params,    MaterialResource& OutResource);
+    bool Load(const char* name,    void* params,        MeshResource& OutResource);
+    bool Load(const char* name,    void* params,      ShaderResource& OutResource);
+    bool Load(const char* name,    void* params,  BitmapFontResource& OutResource);
+    bool Load(const char* name,    void* params,  SystemFontResource& OutResource);
+    bool Load(const char* name,    void* params, SimpleSceneResource& OutResource);
+    bool Load(const MString& name, void* params,     TerrainResource& OutResource);
     //bool Load(const char* name, void* params, CustomResource& OutResource);
     
     void Unload(TextResource&        resource);

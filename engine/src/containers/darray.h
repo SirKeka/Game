@@ -17,9 +17,18 @@ public:
     class Iterator;
 
     constexpr DArray(AllocatorType type = AllocatorType::Standart) : size(), capacity(), allocator(), data(), type(type) {}
-    constexpr explicit DArray(u32 capacity, AllocatorType type = AllocatorType::Standart, LinearAllocator* allocator = nullptr) : size(), capacity(), allocator(), data(), type(type) { Reserve(capacity); }
+    constexpr explicit DArray(u32 capacity, AllocatorType type = AllocatorType::Standart, LinearAllocator* allocator = nullptr) : size(), capacity(capacity), allocator(allocator), data(), type(type) { Reserve(capacity); }
     constexpr explicit DArray(LinearAllocator* allocator) : size(), capacity(), allocator(allocator),  data(), type(allocator ? AllocatorType::Frame : AllocatorType::Standart) {}
     constexpr DArray(u32 size, u32 capacity, void* array) : size(size), capacity(capacity ? capacity : size), allocator(), data((T*)array), type(AllocatorType::Standart) {}
+
+    /// @brief Создает массив с заданным числом элементов, заполненный одним определенным значением
+    /// @param count количество элементов
+    /// @param value значение, которым должны заполнится все элементы
+    constexpr explicit DArray(u32 count, const T& value) : size(count), capacity(count), allocator(), data((T*)MemorySystem::Allocate(size * sizeof(T), Memory::DArray)), type(AllocatorType::Standart) {
+        for (u64 i = 0; i < size; i++) {
+            data[i] = value;
+        }
+    }
 
     /// @brief Конструктор копирования
     /// @param other динамический массив из которого нужно копировать данные

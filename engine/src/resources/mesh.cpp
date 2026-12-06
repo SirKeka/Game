@@ -78,6 +78,7 @@ void MeshLoadJobSuccess(void* params) {
         }
     }
     MeshParams->OutMesh->generation++;
+    MeshParams->OutMesh->state = ResourceState::Loaded;
 
     MTRACE("Успешно загружена сетка '%s'.", MeshParams->ResourceName);
 
@@ -122,36 +123,18 @@ static bool Load(const char *ResourceName, Mesh* OutMesh)
     return true;
 }
 
-constexpr Mesh::Mesh(MeshConfig &config)
- : name((MString&&)config.name), 
- ParentName((MString&&)config.ParentName), 
- ResourceName((MString&&)config.ResourceName), 
- id(INVALID::ID), 
- generation(), 
- GeometryCount(), 
- geometries(nullptr), 
- transform() {}
-
-constexpr Mesh::Mesh(const Mesh &mesh) : name(mesh.name), ParentName(mesh.ParentName), ResourceName(mesh.ResourceName), id(mesh.id), generation(mesh.generation), GeometryCount(mesh.GeometryCount), geometries(), transform(mesh.transform)
-{
-    CreateArray(geometries, sizeof(void*) * GeometryCount);
-    for (u64 i = 0; i < GeometryCount; i++) {
-        geometries[i] = mesh.geometries[i];
-    }
-}
-
 bool Mesh::Create(MeshConfig &config)
 {
     name          = (MString&&)config.name;
-    ParentName    = (MString&&)config.ParentName;
     ResourceName  = (MString&&)config.ResourceName;
-    transform     = config.transform;
     GeometryCount = config.GeometryCount;
+    gconfigs = config.GConfigs;
     CreateArray(geometries, sizeof(void*) * GeometryCount);
 
-    for (size_t i = 0; i < GeometryCount; i++) {
+    for (u64 i = 0; i < GeometryCount; i++) {
         geometries[i] = GeometrySystem::Acquire(config.GConfigs[i], true);
     }
+    state = ResourceState::Created;
 
     return true;
 }

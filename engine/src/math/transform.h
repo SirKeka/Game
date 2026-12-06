@@ -113,7 +113,7 @@ public:
     Matrix4D GetWorld();
 private:
     friend class MString;
-    friend class SimpleScene;
+    friend class Scene;
 
     FVec3 position;         // Положение в мире.
     Quaternion rotation;    // Вращение в мире.

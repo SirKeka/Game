@@ -13,7 +13,7 @@ static void Gen(const char* name, NineSlice* nslice)
     };
     OutConfig.vertices = MemorySystem::Allocate(OutConfig.VertexSize * OutConfig.VertexCount, Memory::Renderer, true);
     OutConfig.indices = (u32*)MemorySystem::Allocate(OutConfig.IndexSize * OutConfig.IndexCount, Memory::Renderer);
-    MString::Copy(OutConfig.name, name, GEOMETRY_NAME_MAX_LENGTH);
+    MString::Copy(OutConfig.name, name, STACK_NAME_MAX_LENGTH);
 
     // Сгенерировать индексные данные для 9 квадратов.
     for (u32 i = 0; i < 9; ++i) {

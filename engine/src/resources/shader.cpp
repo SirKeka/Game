@@ -7,10 +7,10 @@
 
 static bool UniformAddStateValid(ShaderState state);
 
-Shader::Shader(u32 id, ShaderConfig &config) : id(id), flags(config.flags), name(static_cast<MString&&>(config.name)), 
+Shader::Shader(u32 id, ShaderConfig &config) : id(id), flags(config.flags), name((MString&&)config.name), 
     uniforms(config.uniforms.Length()), HashtableBlock(MemorySystem::Allocate(1023 * sizeof(u16), Memory::Renderer, true)), 
     UniformLookup(1024, false, reinterpret_cast<u16*>(HashtableBlock), true, INVALID::U16ID),
-    LocalUboStride(128), RenderFrameNumber(INVALID::U64ID), BoundInstanceID(INVALID::ID) {}
+    LocalUboStride(128), RenderFrameNumber(INVALID::U64ID), BoundInstanceID(INVALID::ID) { }
 
 Shader::~Shader()
 {

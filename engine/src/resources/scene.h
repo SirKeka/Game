@@ -15,7 +15,7 @@ struct RenderPacket;
 struct Viewport;
 struct GeometryRenderData;
 
-struct SimpleSceneGeometryRenderData {
+struct SceneGeometryRenderData {
     u32& count;
     GeometryRenderData*& data;
 };
@@ -29,7 +29,7 @@ struct PendingMesh {
     struct GeometryConfig** GeometryConfigs;
 };
 
-class MAPI SimpleScene 
+class MAPI Scene 
 {
 public:
     enum class State {
@@ -72,7 +72,7 @@ public:
     // Указатель на конфигурацию сцены, если она указана.
     struct SimpleSceneConfig* config;
 
-    SimpleScene() : id(GlobalSceneID++), state(State::Uninitialized), enabled(false), name(), description(), SceneTransform(), DirLight(nullptr), PointLights(), meshes(), terrains(), PendingMeshes(), skybox(nullptr), grid(), config(nullptr) {}
+    Scene() : id(GlobalSceneID++), state(State::Uninitialized), enabled(false), name(), description(), SceneTransform(), DirLight(nullptr), PointLights(), meshes(), terrains(), PendingMeshes(), skybox(nullptr), grid(), config(nullptr) {}
 
     /// @brief Создает новую сцену с заданной конфигурацией со значениями по умолчанию. Ресурсы не выделены. Конфигурация еще не обработана.
     /// @param config Указатель на конфигурацию. Необязательно.

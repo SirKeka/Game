@@ -465,7 +465,7 @@ bool MString::operator>(const MString &rs) const
     } else return size;
 } */
 
-u32 MString::Length(const char *s, bool UTF8, u32 size)
+constexpr u32 MString::Length(const char *s, bool UTF8, u32 size)
 {
     if (!s) { return 0; }
     

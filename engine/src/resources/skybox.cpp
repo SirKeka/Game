@@ -7,13 +7,15 @@
 
 bool Skybox::Create(Config& config)
 {
-    this->CubemapName = (MString&&)config.CubemapName;
+    CubemapName = (MString&&)config.CubemapName;
+    state = ResourceState::Created;
 
     return true;
 }
 
 void Skybox::Destroy()
 {
+    state = ResourceState::Undefined;
     // Если скайбокс загружен, сначала выгрузите его, а затем уничтожьте.
     if (InstanceID != INVALID::ID) {
         bool result = Unload();
@@ -66,19 +68,21 @@ bool Skybox::Initialize()
 
     InstanceID = INVALID::ID;
     if (type == Type::Skybox) {
-        GeometryConfig config = GeometrySystem::GenerateCubeConfig(10.F, 10.F, 10.F, 1.F, 1.F, CubemapName.c_str(), nullptr);
+        gconfig = GeometrySystem::GenerateCubeConfig(10.F, 10.F, 10.F, 1.F, 1.F, CubemapName.c_str(), nullptr);
         // Удалите название материала.
-        config.MaterialName[0] = '\0';
-        geometry = GeometrySystem::Acquire(config, true);
+        gconfig.MaterialName[0] = '\0';
+        geometry = GeometrySystem::Acquire(gconfig, true);
     } else {
         // GenerateHemisphere();
     }
+    state = ResourceState::Initialized;
 
     return true;
 }
 
 bool Skybox::Load()
 {
+    state = ResourceState::Loading;
     cubemap.texture = TextureSystem::AcquireCube(CubemapName.c_str(), true);
     auto renderer = SystemsManager::GetRenderingSystem();
     if (!renderer->TextureMapAcquireResources(&cubemap)) {
@@ -103,11 +107,14 @@ bool Skybox::Load()
         return false;
     }
 
+    state = ResourceState::Loaded;
+
     return true;
 }
 
 bool Skybox::Unload()
 {
+    state = ResourceState::Undefined;
     auto SkyboxShader = ShaderSystem::GetShader("Shader.Builtin.Skybox");  // ЗАДАЧА: разрешить настраиваемый шейдер.
     auto renderer = SystemsManager::GetRenderingSystem();
     renderer->ShaderReleaseInstanceResources(SkyboxShader, InstanceID);

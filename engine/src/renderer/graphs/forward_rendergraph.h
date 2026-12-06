@@ -7,7 +7,7 @@
 struct FrameData;
 class Camera;
 struct Viewport;
-class SimpleScene;
+class Scene;
 
 struct ForwardRendergraphConfig {
     u16 ShadowmapResolution;
@@ -26,5 +26,5 @@ struct MAPI ForwardRendergraph : public Rendergraph
     
     bool Initialize();
     bool Update(FrameData& rFrameData);
-    bool FramePrepare(FrameData& rFrameData, Camera& CurrentCamera, Viewport& CurrentViewport, SimpleScene& scene, u32 RenderMode);
+    bool FramePrepare(FrameData& rFrameData, Camera& CurrentCamera, Viewport& CurrentViewport, Scene& scene, u32 RenderMode);
 };

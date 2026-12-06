@@ -3,7 +3,7 @@
 #include "math/frustrum.h"
 #include "renderer/camera.h"
 #include "renderer/viewport.h"
-#include "resources/simple_scene.h"
+#include "resources/scene.h"
 #include "resources/skybox.h"
 
 bool ForwardRendergraph::Create(ForwardRendergraphConfig *config)
@@ -67,7 +67,7 @@ bool ForwardRendergraph::Update(FrameData &rFrameData)
     return true;
 }
 
-bool ForwardRendergraph::FramePrepare(FrameData &rFrameData, Camera &CurrentCamera, Viewport &CurrentViewport, SimpleScene &scene, u32 RenderMode)
+bool ForwardRendergraph::FramePrepare(FrameData &rFrameData, Camera &CurrentCamera, Viewport &CurrentViewport, Scene &scene, u32 RenderMode)
 {
     const Matrix4D& CamView = CurrentCamera.GetView();
     const FVec3 CamPos = CurrentCamera.GetPosition();
@@ -80,7 +80,7 @@ bool ForwardRendergraph::FramePrepare(FrameData &rFrameData, Camera &CurrentCame
     skyboxPass.PassData.DoExecute = true;
 
     // Дайте указание нашей сцене сформировать соответствующие пакеты данных. ПРИМЕЧАНИЕ: генерируются пакеты для скайбокса (skybox) и окружающего мира (world).
-    if (scene.state == SimpleScene::State::Loaded) {
+    if (scene.state == Scene::State::Loaded) {
         scene.RenderFramePrepare(rFrameData);
 
         DirectionalLight* DirLight = scene.DirLight;

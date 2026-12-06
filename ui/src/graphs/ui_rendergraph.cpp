@@ -40,7 +40,7 @@ bool UiRendergraph::Initialize()
     return LoadResource();
 }
 
-bool UiRendergraph::FramePrepare(FrameData &rFrameData, Camera &CurrentCamera, Viewport &CurrentViewport, SimpleScene &scene, u32 RenderMode)
+bool UiRendergraph::FramePrepare(FrameData &rFrameData, Camera &CurrentCamera, Viewport &CurrentViewport, Scene &scene, u32 RenderMode)
 {
     RendergraphPassData& data = uiPass.PassData;
     data.viewport = &CurrentViewport;

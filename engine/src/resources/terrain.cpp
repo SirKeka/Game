@@ -4,6 +4,7 @@
 #include "math/geometry_utils.h"
 #include "renderer/rendering_system.h"
 #include "systems/material_system.h"
+#include "systems/resource_system.h"
 
 enum class TerrainSkirtSide : u8 {
     Left = 0,
@@ -16,6 +17,84 @@ enum class TerrainSkirtSide : u8 {
 bool Terrain::Create(Config &config)
 {
     name = (MString&&)config.name;
+    ResourceName = (MString&&)config.ResourceName;
+    state = ResourceState::Created;
+    return true;
+}
+
+void Terrain::Destroy()
+{
+    state = ResourceState::Undefined;
+    // Если ландшафт всё ещё загружен, сначала выгрузите его.
+    if (generation != INVALID::ID) {
+        if (!Unload()) {
+            MERROR("Не удалось корректно выгрузить ландшафт перед его уничтожением. Подробности см. в журналах.");
+        }
+    }
+
+    // ЗАДАЧА: возможно нужно убрать
+    if (name) {
+        name.Destroy();
+    }
+
+    if (chunks) {
+        // u32 VertexStride = ChunkSize + 1;
+        // u32 SurfaceVertexCount = VertexStride * VertexStride;
+        DestroyArray(vertices, sizeof(TerrainVertex) * TotalVertexCount);
+        vertices = nullptr;
+        TotalVertexCount = 0;
+
+        DestroyArray(indices, sizeof(u32) * TotalIndexCount);
+        indices = nullptr;
+        TotalVertexCount = 0;
+
+        for (u32 i = 0; i < ChunkCount; ++i) {
+            Chunk& chunk = chunks[i];
+            Destroy(chunk);
+        }
+
+        DestroyArray(chunks, sizeof(Chunk) * ChunkCount);
+        chunks = nullptr;
+        ChunkCount = 0;
+    }
+
+    if (MaterialNames) {
+        DestroyArray(MaterialNames, sizeof(MString) * MaterialCount);
+        MaterialNames = nullptr;
+    }
+
+    if (VertexDatas) {
+        DestroyArray(VertexDatas, sizeof(TerrainVertexData) * VertexDataLength);
+        VertexDataLength = 0;
+        VertexDatas = nullptr;
+    }
+
+    // ПРИМЕЧАНИЕ: Не просто обнуляйте память, потому что некоторые структуры, такие как геометрия, должны иметь недействительные идентификаторы.
+    id.UniqueID = INVALID::U64ID;
+    ScaleY = TileScaleX = TileScaleZ = 0;
+    TileCountX = TileCountZ = VertexDataLength = 0;
+    origin = FVec3();
+    extents = Extents3D();
+}
+
+bool Terrain::Initialize()
+{
+    state = ResourceState::Initialized;
+
+    return true;
+}
+
+bool Terrain::Load()
+{
+    state = ResourceState::Loading;
+    // Загрузка ресурса ландшафта.
+    TerrainResource TerrResource;
+    if (!ResourceSystem::Load(ResourceName, nullptr, TerrResource)) {
+        MWARN("Не удалось загрузить ресурс ландшафта.");
+        return false;
+    }
+
+    Config& config = TerrResource.data;
 
     if (!config.TileCountX) {
         MERROR("Количество плиток x не может быть меньше единицы.");
@@ -32,10 +111,8 @@ bool Terrain::Create(Config &config)
         return false;
     }
 
-    xform = config.xform;
-
-    extents = Extents3D();
-    origin = FVec3();
+    // extents = Extents3D();
+    // origin = FVec3();
 
     TileCountX = config.TileCountX;
     TileCountZ = config.TileCountZ;
@@ -57,7 +134,7 @@ bool Terrain::Create(Config &config)
     // Выделите память для фрагментов (чанков).
     ChunkCount = (TileCountX / ChunkSize) * (TileCountZ / ChunkSize);
     CreateArray(chunks, sizeof(Chunk) * ChunkCount, true);
-    
+
     // ПРИМЕЧАНИЕ: Предусмотрите дополнительный ряд/столбец в конце, чтобы общее количество тайлов соответствовало значению `chunk_size`.
     u32 VertexStride = ChunkSize + 1;
     u32 SurfaceVertexCount = VertexStride * VertexStride;
@@ -113,65 +190,6 @@ bool Terrain::Create(Config &config)
         MaterialNames = nullptr;
     }
 
-    return true;
-}
-
-void Terrain::Destroy()
-{
-    // Если ландшафт всё ещё загружен, сначала выгрузите его.
-    if (generation != INVALID::ID) {
-        if (!Unload()) {
-            MERROR("Не удалось корректно выгрузить ландшафт перед его уничтожением. Подробности см. в журналах.");
-        }
-    }
-
-    // ЗАДАЧА: возможно нужно убрать
-    if (name) {
-        name.Destroy();
-    }
-
-    if (chunks) {
-        // u32 VertexStride = ChunkSize + 1;
-        // u32 SurfaceVertexCount = VertexStride * VertexStride;
-        DestroyArray(vertices, sizeof(TerrainVertex) * TotalVertexCount);
-        vertices = nullptr;
-        TotalVertexCount = 0;
-
-        DestroyArray(indices, sizeof(u32) * TotalIndexCount);
-        indices = nullptr;
-        TotalVertexCount = 0;
-
-        for (u32 i = 0; i < ChunkCount; ++i) {
-            Chunk& chunk = chunks[i];
-            Destroy(chunk);
-        }
-
-        DestroyArray(chunks, sizeof(Chunk) * ChunkCount);
-        chunks = nullptr;
-        ChunkCount = 0;
-    }
-
-    if (MaterialNames) {
-        DestroyArray(MaterialNames, sizeof(MString) * MaterialCount);
-        MaterialNames = nullptr;
-    }
-
-    if (VertexDatas) {
-        DestroyArray(VertexDatas, sizeof(TerrainVertexData) * VertexDataLength);
-        VertexDataLength = 0;
-        VertexDatas = nullptr;
-    }
-
-    // ПРИМЕЧАНИЕ: Не просто обнуляйте память, потому что некоторые структуры, такие как геометрия, должны иметь недействительные идентификаторы.
-    id.UniqueID = INVALID::U64ID;
-    ScaleY = TileScaleX = TileScaleZ = 0;
-    TileCountX = TileCountZ = VertexDataLength = 0;
-    origin = FVec3();
-    extents = Extents3D();
-}
-
-bool Terrain::Initialize()
-{
     u32 ChunkRowCount = TileCountZ / ChunkSize;
     u32 ChunkColCount = TileCountX / ChunkSize;
 
@@ -186,13 +204,6 @@ bool Terrain::Initialize()
 
     id.Generate();
 
-    return true;
-}
-
-bool Terrain::Load()
-{
-    id.Generate();
-
     for (u32 i = 0; i < ChunkCount; ++i) {
         if (!ChunkLoad(chunks[i])) {
             // Устраните последствия сбоя.
@@ -204,6 +215,8 @@ bool Terrain::Load()
 
     // Пометить как пригодное для отрисовки.
     generation++;
+
+    state = ResourceState::Loaded;
 
     return true;
 }
@@ -246,7 +259,7 @@ bool Terrain::ChunkLoad(Chunk &chunk)
     }
 
     // Создайте материал ландшафта, скопировав свойства этих материалов в новый материал ландшафта.
-    char TerrainMaterialName[MATERIAL_NAME_MAX_LENGTH]{};
+    char TerrainMaterialName[STACK_NAME_MAX_LENGTH]{};
     MString::Format(TerrainMaterialName, "terrain_mat_%s", name.c_str());
     // ПРИМЕЧАНИЕ: хотя технически ландшафт мог бы использовать один материал, такой подход позволяет каждому фрагменту (чанку) иметь свой собственный материал.
     chunk.material = MaterialSystem::Acquire(TerrainMaterialName, MaterialCount, MaterialNames, true);
@@ -263,6 +276,7 @@ bool Terrain::ChunkLoad(Chunk &chunk)
 
 bool Terrain::Unload()
 {
+    state = ResourceState::Undefined;
     // Незамедлительно признать ландшафт недействительным.
     generation = INVALID::ID;
 
