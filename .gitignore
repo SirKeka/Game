@@ -7,3 +7,4 @@ engine/src/containers/*.txt
 engine/src/version.h
 compile_flags.txt
 *.zip
+Задачи.md

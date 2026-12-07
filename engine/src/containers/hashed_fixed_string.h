@@ -22,15 +22,15 @@ struct HashedFixedString {
     constexpr HashedFixedString(Substring sv) noexcept {
         length = (u16)(MMIN(sv.size, Capacity));
         for (u64 i = 0; i < length; ++i) {
-            data[i] = sv[i];
+            data[i] = sv.data[i];
         }
         data[length] = '\0';
         // Считаем хэш только от реально записанной части строки
-        hash = HashFNV1a(Substring(data, length));
+        hash = HashFNV1a(sv);
     }
 
     constexpr HashedFixedString(const char* str) noexcept 
-        : HashedFixedString(Substring(str)) {}
+        : HashedFixedString({.size = MString::Length(str) + 1, .data = str}) {}
 
     // Сравнение за 1 инструкцию (сравниваем только 32-битные числа)
     constexpr bool operator==(const HashedFixedString& other) const noexcept {
@@ -52,5 +52,5 @@ struct HashedFixedString {
 
 // Пользовательский литерал для удобного создания хэшей в коде: "Wood"_hash
 constexpr u32 operator""_hash(const char* str, u64 len) noexcept {
-    return HashFNV1a(Substring(str, len));
+    return HashFNV1a(Substring{ .size = (u32)len, .data = str });
 }

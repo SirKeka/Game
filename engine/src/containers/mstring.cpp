@@ -1771,7 +1771,7 @@ u32 Substring::Split(char delimiter, DArray<Substring> &darray, bool TrimEntries
             ns.size++;
             darray.PushBack(ns);
             EntryCount++;
-            data[i] = '\0';
+            // data[i] = '\0';
             i++;
             start = i;
         }

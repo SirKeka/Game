@@ -504,6 +504,7 @@ bool MThread::Create(PFN_ThreadStart StartFunctionPtr, void *params, bool AutoDe
         (DWORD *)&ThreadID);
     MDEBUG("Запуск процесса в потоке с идентификатором: %#x", ThreadID);
     if (!data) {
+        MERROR("Ошибка потока %d", GetLastError());
         return false;
     }
     if (AutoDetach) {

@@ -39,7 +39,7 @@ struct Geometry {
     HashedFixedString<STACK_NAME_MAX_LENGTH> name{};
     Material* material{nullptr};
 
-    constexpr Geometry(const char* name) { MemorySystem::CopyMem(this->name, name, STACK_NAME_MAX_LENGTH); }
+    constexpr Geometry(const char* name) : name({ .size = MString::Length(name), .data = name }) { }
 
     void* operator new[](u64 size) { return MemorySystem::Allocate(size, Memory::Array); }
     void operator delete[](void* ptr, u64 size) { MemorySystem::Free(ptr, size, Memory::Array); }
