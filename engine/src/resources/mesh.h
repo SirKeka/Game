@@ -12,7 +12,7 @@ struct MAPI Mesh {
     u8 generation{INVALID::U8ID};
     ResourceState state{  };
     u16 GeometryCount{    };
-    struct GeometryConfig* gconfigs; // ЗАДАЧА: нужно ли это вообще хранить?
+    // struct GeometryConfig* gconfigs; // ЗАДАЧА: нужно ли это вообще хранить?
     struct Geometry** geometries{};
     Extents3D extents{    };
     void* DebugData{      };

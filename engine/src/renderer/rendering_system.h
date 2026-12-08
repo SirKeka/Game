@@ -447,12 +447,12 @@ public:
     /// @brief Пытается получить цель визуализации окна по указанному индексу.
     /// @param index индекс вложения для получения. Должен быть в пределах диапазона количества целей визуализации окна.
     /// @return указатель на вложение текстуры в случае успеха; в противном случае 0.
-    struct Texture* GetWindowAttachment(u8 index) {
+    class Texture* GetWindowAttachment(u8 index) {
         return ptrRenderer->GetWindowAttachment(index);
     }
 
     /// @return Возвращает указатель на основную цель текстуры глубины.
-    struct Texture* GetDepthAttachment(u8 index) {
+    class Texture* GetDepthAttachment(u8 index) {
         return ptrRenderer->GetDepthAttachment(index);
     }
 

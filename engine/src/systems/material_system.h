@@ -7,11 +7,10 @@
 /// @copyright
 #pragma once
 #include "containers/hashtable.hpp"
-#include "resources/terrain.h"
+#include "resources/material.h"
 
 #define MAX_SHADOW_CASCADE_COUNT 4
 
-struct Material;
 struct MaterialConfig;
 class Matrix4D;
 struct FrameData;

@@ -12,7 +12,7 @@
 struct Shader;
 struct Renderpass;
 struct ShaderConfig;
-struct Texture;
+class Texture;
 struct FrameData;
 
 class ShaderSystem

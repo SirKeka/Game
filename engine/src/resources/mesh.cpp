@@ -128,7 +128,7 @@ bool Mesh::Create(MeshConfig &config)
     name          = (MString&&)config.name;
     ResourceName  = (MString&&)config.ResourceName;
     GeometryCount = config.GeometryCount;
-    gconfigs = config.GConfigs;
+    // gconfigs = config.GConfigs;
     CreateArray(geometries, sizeof(void*) * GeometryCount);
 
     for (u64 i = 0; i < GeometryCount; i++) {

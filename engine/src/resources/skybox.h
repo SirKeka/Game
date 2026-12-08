@@ -1,6 +1,5 @@
 #pragma once
-#include "resource_structs.h"
-
+#include "texture_map.h"
 
 struct Geometry;
 

@@ -1,10 +1,11 @@
 #include "geometry_utils.h"
 
+#include "matrix4d.h"
+#include "plane.h"
+#include "vertex.h"
 #include "containers/darray.h"
 #include "resources/geometry.h"
 #include "resources/terrain.h"
-#include "plane.h"
-#include "vertex.h"
 
 namespace Math
 {

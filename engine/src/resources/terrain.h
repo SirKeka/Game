@@ -1,11 +1,11 @@
 #pragma once
 
+#include "resource_structs.h"
 #include "core/frame_data.h"
 #include "core/identifier.h"
 #include "math/vector2d_fwd.h"
 #include "math/vector3d_fwd.h"
 #include "math/vector4d_fwd.h"
-#include "geometry.h"
 
 /*
  * Необходимо изменить структуру/функции геометрии, чтобы разрешить использование нескольких материалов.

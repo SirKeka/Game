@@ -1,99 +1,12 @@
 #pragma once
 
+#include "resource_structs.h"
 #include "core/memory_system.h"
 #include "containers/mstring.h"
 
-constexpr u32 TEXTURE_NAME_MAX_LENGTH = 512;
-
-namespace PixelFormat {
-    enum Value : u8 { 
-        Unknown = 0, 
-        R8 = 1, 
-        RGB8 = 3, 
-        RGBA8 = 4
-    };
-};
-
-struct ImageResourceData {
-    PixelFormat::Value format{}; // ChannelCount
-    u32 width                {};
-    u32 height               {};
-    u8* pixels        {nullptr};
-    u8 MipLevels             {};
-
-    void* operator new(u64 size) { return MemorySystem::Allocate(size, Memory::Texture); }
-    void operator delete(void* ptr, u64 size) { MemorySystem::Free(ptr, size, Memory::Texture); }
-};
-
-/// @brief Параметры, используемые при загрузке изображения.
-struct ImageResourceParams {
-    bool FlipY; // Указывает, следует ли переворачивать изображение по оси Y при загрузке.
-};
-
-enum class TextureUse : u8 {
-    Unknown     = 0x00,     // Неизвестное применение. Это значение по умолчанию, но его никогда не следует использовать.
-    MapDiffuse  = 0x01,     // Текстура используется как диффузная карта.
-    MapSpecular = 0x02,     // Текстура используется как карта отражений.
-    MapNormal   = 0x03,     // Текстура используется как карта нормалей.
-    Cubemap     = 0x04      // Текстура используется как кубическая карта.
-};
-
-/// @brief Представляет поддерживаемые режимы фильтрации текстур.
-enum class TextureFilterMode : u8 {
-    Nearest = 0x0,      // Фильтрация ближайших соседей.
-    Linear  = 0x1       // Линейная (т.е. билинейная) фильтрация.
-};
-
-enum class TextureRepeat : u8 {
-    Repeat         = 0x1,
-    MirroredRepeat = 0x2,
-    ClampToEdge    = 0x3,
-    ClampToBorder  = 0x4
-};
-
-/// @brief Представляет различные типы текстур.
-enum class TextureType : u8 {
-    _2D,        // Стандартная двухмерная текстура.
-    _2DArray,   // Двумерная текстура в виде массива.
-    Cube,       // Текстура куба, используемая для кубических карт.
-    CubeArray,  // Массив кубических текстур, используемый для массивов кубических карт.
-    Count,
-};
-
-using TextureFlagBits = u8; // Содержит битовые флаги для текстур.
-
-/// @brief Конфигурация текстуры
-/// @param (const_char*)name имя текстуры.
-/// @param (u32)width ширина текстуры.
-/// @param (u32)height высота текстуры.
-/// @param (u16)ArraySize Для массивов текстур, сколько есть «слоёв». В противном случае это 1.
-/// @param (u8)MipLevels количество уровней детализации.
-/// @param (u8)ChannelCount количество каналов в текстуре.
-/// @param (TextureType)type тип текстуры.
-/// @param (bool)HasTransparency указывает, имеет ли текстура прозрачность.
-/// @param (bool)IsWriteable указывает, можно ли записать (отобразить) текстуру.
-/// @param (bool)RegisterTexture указывает, должна ли текстура быть зарегистрирована в системе.
-/// @param (bool)Depth указывает, что текстура является текстурой глубины.
-/// @param (void*)data указатель на данные текстуры.
-struct TextureConfig
+class MAPI Texture
 {
-    const char* name;                   // Имя текстуры.
-    u32 width;                          // Ширина текстуры.
-    u32 height;                         // Высота текстуры.
-    u16 ArraySize{1};                   // Для массивов текстур, сколько есть «слоёв». В противном случае это 1.
-    u8 MipLevels{1};                    // Количество уровней детализации.
-    u8 ChannelCount;                    // Количество каналов в текстуре.
-    TextureType type{TextureType::_2D}; // Тип текстуры.
-    bool HasTransparency;               // Указывает, имеет ли текстура прозрачность.
-    bool IsWriteable;                   // Указывает, можно ли записать (отобразить) текстуру.
-    bool RegisterTexture;               // Указывает, должна ли текстура быть зарегистрирована в системе.
-    // bool IsWrapped;                     // Указывает, была ли текстура создана с помощью обертки или традиционного создания.
-    bool Depth;                         // Указывает, что текстура является текстурой глубины.
-    void* data;                         // Указатель на данные текстуры.
-};
-
-struct MAPI Texture
-{
+public:
     enum { Default, Diffuse, Specular, Normal, Combined, Cube, Terrain, Max };
 
     enum Flag {
@@ -168,41 +81,4 @@ struct MAPI Texture
     void* operator new[](u64 size);
     void operator delete(void* ptr, u64 size);
     void operator delete[](void* ptr, u64 size);
-};
-
-/// @brief Структура, которая отображает текстуру, использование и другие свойства.
-struct TextureMap {
-    Texture* texture{};                     // Указатель на текстуру.
-    u32 InternalID;                         // Идентификатор, используемый для поиска и управления внутренними ресурсами.
-    u32 generation;                         // Кэшированное поколение назначенной текстуры. Используется для определения того, когда следует повторно генерировать ресурсы этой текстурной карты при изменении поколения текстуры (например, это может потребоваться при изменении MIP-уровней текстуры).
-    u8 MipLevels{1};                        // Кэшированные уровни MIP-карт. Должны соответствовать назначенной текстуре. Всегда должны быть не меньше 1.
-    TextureFilterMode FilterMinify;         // Режим фильтрации текстур для минимизации.
-    TextureFilterMode FilterMagnify;        // Режим фильтрации текстур для увеличения.
-    TextureRepeat RepeatU;                  // Режим повтора по оси U (или X, или S)
-    TextureRepeat RepeatV;                  // Режим повтора по оси V (или Y, или T)
-    TextureRepeat RepeatW;                  // Режим повтора по оси W (или Z, или U)
-    
-    // void* sampler{};                        // Указатель на внутренние данные, специфичные для API. Обычно внутренний сэмплер.
-
-    constexpr TextureMap(Texture* texture = nullptr) : texture(texture), InternalID(), generation(), MipLevels(1), FilterMinify(), FilterMagnify(), RepeatU(), RepeatV(), RepeatW() {} // sampler(nullptr) {}
-
-    TextureMap(const TextureMap& tm) : texture(new Texture(*tm.texture)), InternalID(tm.InternalID), generation(tm.generation), MipLevels(tm.MipLevels),
-    FilterMinify(tm.FilterMinify), FilterMagnify(tm.FilterMagnify), RepeatU(tm.RepeatU), RepeatV(tm.RepeatV), RepeatW(tm.RepeatW) {}// sampler(tm.sampler) {}
-    constexpr TextureMap(TextureMap&& tm) : texture(tm.texture), InternalID(tm.InternalID), generation(tm.generation), MipLevels(tm.MipLevels), 
-    FilterMinify(tm.FilterMinify), FilterMagnify(tm.FilterMagnify), RepeatU(tm.RepeatU), RepeatV(tm.RepeatV), RepeatW(tm.RepeatW) { // sampler(tm.sampler) {
-        tm.texture = nullptr; // tm.sampler = nullptr;
-    }
-
-    TextureMap& operator= (TextureMap&& tm) {
-        texture = tm.texture; InternalID = tm.InternalID; generation = tm.generation;
-        MipLevels = tm.MipLevels; FilterMinify = tm.FilterMinify; FilterMagnify = tm.FilterMagnify;
-        RepeatU = tm.RepeatU; RepeatV = tm.RepeatV; RepeatW = tm.RepeatW; // sampler = tm.sampler;
-
-        tm.texture = nullptr;
-        // tm.sampler = nullptr;
-        return *this;
-    }
-
-    void* operator new(u64 size) { return MemorySystem::Allocate(size, Memory::Renderer); }
-    void operator delete(void* ptr, u64 size) { MemorySystem::Free(ptr, size, Memory::Renderer); }
 };

@@ -3,7 +3,7 @@
 #include "containers/mstring.h"
 #include "containers/darray.h"
 
-struct Texture;
+class Texture;
 
 enum class RenderTargetAttachmentType : u8 {
     Colour = 0x1,

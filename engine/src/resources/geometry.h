@@ -39,6 +39,7 @@ struct Geometry {
     HashedFixedString<STACK_NAME_MAX_LENGTH> name{};
     Material* material{nullptr};
 
+    Geometry() = default;
     constexpr Geometry(const char* name) : name({ .size = MString::Length(name), .data = name }) { }
 
     void* operator new[](u64 size) { return MemorySystem::Allocate(size, Memory::Array); }

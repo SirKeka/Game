@@ -9,7 +9,7 @@ struct ShaderConfig;
 struct ShaderInstanceResourceConfig;
 struct Renderpass;
 struct RenderTarget;
-struct Texture;
+class Texture;
 struct TextureMap;
 struct RenderTargetAttachment;
 struct RenderpassConfig;
