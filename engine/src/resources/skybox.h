@@ -1,5 +1,6 @@
 #pragma once
-#include "texture_map.h"
+#include "resource_structs.h"
+#include "containers/mstring.h"
 
 struct Geometry;
 
@@ -41,6 +42,6 @@ struct MAPI Skybox
 
     bool Unload();
 
-    void* operator new(u64 size) { return MemorySystem::Allocate(size, Memory::Scene); }
-    void operator delete(void* ptr, u64 size) { MemorySystem::Free(ptr, size, Memory::Scene); }
+    void* operator new(u64 size);
+    void operator delete(void* ptr, u64 size);
 };

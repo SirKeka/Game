@@ -2,7 +2,7 @@
 
 #include "math/extents.h"
 #include "math/vertex.h"
-#include "resources/geometry.h"
+#include "resources/resource_structs.h"
 #include "core/identifier.h"
 
 struct MAPI DebugGrid {

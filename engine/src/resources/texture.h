@@ -1,8 +1,9 @@
 #pragma once
 
+#include "resource_constants.h"
 #include "resource_structs.h"
 #include "core/memory_system.h"
-#include "containers/mstring.h"
+#include "containers/fixed_string.h"
 
 class MAPI Texture
 {
@@ -16,7 +17,7 @@ public:
         Depth           = 0x8   // Указывает, что текстура является текстурой глубины.
     };
 
-    char name[TEXTURE_NAME_MAX_LENGTH]; // Имя текстуры.
+    FixedString<TEXTURE_NAME_MAX_LENGTH> name; // Имя текстуры.
     u32 id;                             // Уникальный идентификатор текстуры.
     u32 generation;                     // Генерация текстур. Увеличивается каждый раз при перезагрузке данных.
     u32 width;                          // Ширина текстуры.
@@ -31,13 +32,12 @@ public:
 
     constexpr Texture() : name(), id(INVALID::ID), generation(INVALID::ID), width(), height(), ArraySize(1), type(), flags(), MipLevels(1), ChannelCount(), data(nullptr) {}
     constexpr Texture(const TextureConfig& config, u32 id = 0)
-    : name(), id(id), generation(INVALID::ID), width(config.width), height(config.height), ArraySize(config.ArraySize), 
+    : name(config.name), id(id), generation(INVALID::ID), width(config.width), height(config.height), ArraySize(config.ArraySize), 
       type(config.type), flags(), MipLevels(config.MipLevels), ChannelCount(config.ChannelCount), data(config.data) {
         flags |= config.HasTransparency ? HasTransparency : 0;
         flags |= config.IsWriteable ? IsWriteable : 0;
         // flags |= config.IsWrapped ? IsWrapped : 0;
         flags |= config.Depth ? Depth : 0;
-        MString::Copy(name, config.name, TEXTURE_NAME_MAX_LENGTH);
     }
     ~Texture();
 
@@ -45,13 +45,12 @@ public:
     void Destroy();
     
     Texture(const Texture& t);
-    constexpr Texture(Texture&& t) : name(), id(t.id), generation(t.generation), width(t.width), height(t.height), type(t.type),  
+    constexpr Texture(Texture&& t) : name(t.name), id(t.id), generation(t.generation), width(t.width), height(t.height), type(t.type),  
     flags(t.flags), MipLevels(t.MipLevels), ChannelCount(t.ChannelCount), data(t.data) { 
-        MString::Copy(this->name, t.name, TEXTURE_NAME_MAX_LENGTH); 
         t.id = t.width = t.height = t.generation = 0;
         t.ArraySize = 0;
         t.ChannelCount = t.flags = 0;
-        MString::Zero(t.name);
+        t.name.Clear();
         t.data = nullptr;
     }
 
@@ -71,10 +70,6 @@ public:
     /// @param texture текстура, которую нужно скопировать
     /// @return ссылку на копию текстуры
     Texture& Copy(const Texture& texture);
-
-    /// @brief Задает имя текстуры
-    /// @param string строка с именем
-    void SetName(const char* string);
 
     explicit operator bool() const;
     void* operator new(u64 size);

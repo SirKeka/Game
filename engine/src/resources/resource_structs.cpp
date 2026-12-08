@@ -1,0 +1,32 @@
+#include "resource_structs.h"
+#include "core/memory_system.h"
+
+void *ImageResourceData::operator new(u64 size)
+{
+    return MemorySystem::Allocate(size, Memory::Texture);
+}
+
+void ImageResourceData::operator delete(void *ptr, u64 size)
+{
+    MemorySystem::Free(ptr, size, Memory::Texture);
+}
+
+void *TextureMap::operator new(u64 size)
+{
+    return MemorySystem::Allocate(size, Memory::Renderer);
+}
+
+void TextureMap::operator delete(void *ptr, u64 size)
+{
+    MemorySystem::Free(ptr, size, Memory::Renderer);
+}
+
+void *Geometry::operator new[](u64 size)
+{
+    return MemorySystem::Allocate(size, Memory::Array);
+}
+
+void Geometry::operator delete[](void *ptr, u64 size)
+{
+    MemorySystem::Free(ptr, size, Memory::Array);
+}

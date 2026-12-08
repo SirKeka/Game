@@ -137,4 +137,12 @@ bool Skybox::Unload()
     return true;
 }
 
+void *Skybox::operator new(u64 size)
+{
+    return MemorySystem::Allocate(size, Memory::Scene);
+}
 
+void Skybox::operator delete(void *ptr, u64 size)
+{
+    MemorySystem::Free(ptr, size, Memory::Scene);
+}

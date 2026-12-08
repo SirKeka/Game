@@ -1,5 +1,67 @@
 #pragma once
-#include "defines.h"
+#include "resource_constants.h"
+#include "containers/hashed_fixed_string.h"
+#include "math/extents.h"
+
+struct Material;
+
+// ============================================================================
+// ResourceState — статусы/состояния жизненного цикла ассетов/ресурсов (текстуры, меши, шейдеры,
+// аудио, сцены и т.п.) в игровом движке / ресурс-менеджере.
+//
+// Типичный переход состояний:
+//
+//   Unknown -> Discovered -> Queued -> Loading -> Parsing -> Ready
+//                                                                  |
+//   Ready <-> LoadedGpu(Valid) -> Stale -> Reloading -> Ready      |
+//     |                             (изменился файл на диске)      |
+//     v                                                            v
+//   Evicting -> Unloaded        Failed (любая ошибка) -> RetryQueued
+// ============================================================================
+enum class ResourceState : u8
+{
+    // --- Существование ---
+    Undefined = 0,      // Статус не инициализирован / ассет неизвестен системе
+    Missing,            // Файл ассета отсутствует на диске
+    Discovered,         // Ассет найден при сканировании, но ещё не запрошен
+
+    Created,
+    Initialized,
+
+    // --- Очередь и загрузка с диска ---
+    Queued,             // Запрошен, ждёт своей очереди на загрузку
+    Loading,            // Читается с диска (асинхронная операция в процессе)
+    Loaded,             // Загружен в оперативную память.
+    Parsing,            // Байты прочитаны, идёт декодирование/парсинг формата
+                        // (PNG/JPG -> пиксели, FBX/OBJ -> вершины и индексы)
+
+    // --- Подготовка к использованию (CPU/GPU-этап) ---
+    Preprocessing,      // Генерация mipmaps, распаковка, ресэмплинг, дупликация
+                        // вершин под индексы и т.п.
+    Uploading,          // Данные передаются в GPU-память (VRAM)
+    Validating,         // Проверка целостности и соответствия схеме/формату
+
+    // --- Готов к использованию ---
+    READY,              // Полностью загружен, валиден, готов к рендеру/использованию
+    IN_USE,             // Готов и сейчас активен (на него есть ссылки)
+
+    // --- Актуальность ---
+    STALE,              // Файл на диске изменился (hot-reload), данные устарели
+    RELOADING,          // Перезагружается из-за изменения исходника
+    DIRTY,              // Данные изменены в рантайме и не сохранены на диск
+
+    // --- Выгрузка из памяти ---
+    DROPPING,           // На него пропали ссылки, помечен на выгрузку
+    EVICTING,           // Принудительно выгружается (нехватка VRAM/RAM)
+    UNLOADED,           // Выгружен из памяти; метаданные остались, можно грузить снова
+
+    // --- Ошибки ---
+    FAILED,             // Загрузка/обработка завершились ошибкой
+    CORRUPTED,          // Файл повреждён (битые данные, неверный формат)
+    UNSUPPORTED,        // Формат или тип ассета не поддерживается
+    TIMEOUT,            // Операция превысила время ожидания
+    ACCESS_DENIED,      // Нет прав доступа к файлу ассета
+};
 
 namespace PixelFormat {
     enum Value : u8 { 
@@ -17,8 +79,8 @@ struct ImageResourceData {
     u8* pixels        {nullptr};
     u8 MipLevels             {};
 
-    void* operator new(u64 size) { return MemorySystem::Allocate(size, Memory::Texture); }
-    void operator delete(void* ptr, u64 size) { MemorySystem::Free(ptr, size, Memory::Texture); }
+    void* operator new(u64 size);
+    void operator delete(void* ptr, u64 size);
 };
 
 /// @brief Параметры, используемые при загрузке изображения.
@@ -100,64 +162,83 @@ struct TextureMap {
     TextureRepeat RepeatV;                  // Режим повтора по оси V (или Y, или T)
     TextureRepeat RepeatW;                  // Режим повтора по оси W (или Z, или U)
 
-    void* operator new(u64 size) { return MemorySystem::Allocate(size, Memory::Renderer); }
-    void operator delete(void* ptr, u64 size) { MemorySystem::Free(ptr, size, Memory::Renderer); }
+    void* operator new(u64 size);
+    void operator delete(void* ptr, u64 size);
 };
 
-// ============================================================================
-// ResourceState — статусы/состояния жизненного цикла ассетов/ресурсов (текстуры, меши, шейдеры,
-// аудио, сцены и т.п.) в игровом движке / ресурс-менеджере.
-//
-// Типичный переход состояний:
-//
-//   Unknown -> Discovered -> Queued -> Loading -> Parsing -> Ready
-//                                                                  |
-//   Ready <-> LoadedGpu(Valid) -> Stale -> Reloading -> Ready      |
-//     |                             (изменился файл на диске)      |
-//     v                                                            v
-//   Evicting -> Unloaded        Failed (любая ошибка) -> RetryQueued
-// ============================================================================
-enum class ResourceState : u8
-{
-    // --- Существование ---
-    Undefined = 0,      // Статус не инициализирован / ассет неизвестен системе
-    Missing,            // Файл ассета отсутствует на диске
-    Discovered,         // Ассет найден при сканировании, но ещё не запрошен
+/// @brief Структура хранящая данные для геометрии
+/// @param u32_id Идентификатор геометрии
+/// @param u16_generation Идентификатор геометрии
+/// @param FVec3_center Центр геометрии в локальных координатах.
+/// @param Extents3D_extents Протяженность геометрии в локальных координатах.
+/// @param u32_VertexCount Количество вершин данной герметрии
+/// @param u32_VertexElementSize Размер каждой вершины.
+/// @param void*_vertices Данные вершин
+/// @param u64_VertexBufferOffset Смещение от начала буфера вершин.
+/// @param u32_IndexCount Количество вершин в данной геометрии
+/// @param u32_IndexElementSize Размер одной вершины
+/// @param void*_indices Данные вершин
+/// @param u64_IndexBufferOffset Смещение от начала буфера индексов.
+/// @param char_name[] Имя геометрии
+/// @param Material*_material Указатель на материал геометрии
+struct Geometry {
+    u32 id                              {}; // Идентификатор геометрии
+    u16 generation        {INVALID::U16ID}; // Генерация геометрии. Увеличивается каждый раз при изменении геометрии.
+    FVec3 center                        {}; // Центр геометрии в локальных координатах.
+    Extents3D extents                   {}; // Протяженность геометрии в локальных координатах.
 
-    Created,
-    Initialized,
+    u32 VertexCount                     {}; // Количество вершин данной герметрии
+    u32 VertexElementSize               {}; // Размер каждой вершины.
+    void* vertices               {nullptr}; // Данные вершин
+    u64 VertexBufferOffset{INVALID::U64ID}; // Смещение от начала буфера вершин.
 
-    // --- Очередь и загрузка с диска ---
-    Queued,             // Запрошен, ждёт своей очереди на загрузку
-    Loading,            // Читается с диска (асинхронная операция в процессе)
-    Loaded,             // Загружен в оперативную память.
-    Parsing,            // Байты прочитаны, идёт декодирование/парсинг формата
-                        // (PNG/JPG -> пиксели, FBX/OBJ -> вершины и индексы)
+    u32 IndexCount                      {}; // Количество вершин в данной геометрии
+    u32 IndexElementSize                {}; // Размер одной вершины
+    void* indices                {nullptr}; // Данные вершин
+    u64 IndexBufferOffset {INVALID::U64ID}; // Смещение от начала буфера индексов.
 
-    // --- Подготовка к использованию (CPU/GPU-этап) ---
-    Preprocessing,      // Генерация mipmaps, распаковка, ресэмплинг, дупликация
-                        // вершин под индексы и т.п.
-    Uploading,          // Данные передаются в GPU-память (VRAM)
-    Validating,         // Проверка целостности и соответствия схеме/формату
+    HashedFixedString<STACK_NAME_MAX_LENGTH> name{};
+    Material* material{nullptr};
 
-    // --- Готов к использованию ---
-    READY,              // Полностью загружен, валиден, готов к рендеру/использованию
-    IN_USE,             // Готов и сейчас активен (на него есть ссылки)
+    Geometry() = default;
+    constexpr Geometry(const char* name) : name({ .size = MString::Length(name), .data = name }) { }
 
-    // --- Актуальность ---
-    STALE,              // Файл на диске изменился (hot-reload), данные устарели
-    RELOADING,          // Перезагружается из-за изменения исходника
-    DIRTY,              // Данные изменены в рантайме и не сохранены на диск
+    void* operator new[](u64 size);
+    void operator delete[](void* ptr, u64 size);
+};
 
-    // --- Выгрузка из памяти ---
-    DROPPING,           // На него пропали ссылки, помечен на выгрузку
-    EVICTING,           // Принудительно выгружается (нехватка VRAM/RAM)
-    UNLOADED,           // Выгружен из памяти; метаданные остались, можно грузить снова
+/// @brief Представляет конфигурацию геометрии.
+/// @param u32_VertexSize размер каждой вершины.
+/// @param u32_VertexCount количество вершин.
+/// @param void*_vertices массив вершин.
+/// @param u32_IndexSize размер каждого индекса.
+/// @param u32_IndexCount количество индексов.
+/// @param void*_indices массив индексов.
+/// @param char_name[] имя геометрии.
+/// @param char_MaterialName[] имя материала, используемого геометрией.
+/// @param FVec3_center 
+/// @param FVec3_MinExtents 
+/// @param FVec3_MaxExtents 
+struct MAPI GeometryConfig {
+    u32 VertexSize{};
+    u32 VertexCount{};
+    void* vertices{};
+    u32 IndexSize{};
+    u32 IndexCount{};
+    u32* indices{};
+    char name[STACK_NAME_MAX_LENGTH]{};
+    char MaterialName[STACK_NAME_MAX_LENGTH]{};
 
-    // --- Ошибки ---
-    FAILED,             // Загрузка/обработка завершились ошибкой
-    CORRUPTED,          // Файл повреждён (битые данные, неверный формат)
-    UNSUPPORTED,        // Формат или тип ассета не поддерживается
-    TIMEOUT,            // Операция превысила время ожидания
-    ACCESS_DENIED,      // Нет прав доступа к файлу ассета
+    FVec3 center{};
+    FVec3 MinExtents{};
+    FVec3 MaxExtents{};
+
+    /// @brief Освобождает ресурсы, имеющиеся в указанной конфигурации.
+    /// @param config ссылка на конфигурацию, которую нужно удалить.
+    void Dispose();
+
+    /// @brief Копирует имя и название материала.
+    /// @param name имя геометрии.
+    /// @param MaterialName имя материала, который используется геометрией.
+    void CopyNames(const char *name, const char *MaterialName);
 };

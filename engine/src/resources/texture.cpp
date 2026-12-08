@@ -13,7 +13,7 @@ Texture::~Texture()
 void Texture::Destroy()
 {
     SystemsManager::GetRenderingSystem()->Unload(this);
-    MString::Zero(name);
+    name.Clear();
     id           = 0;
     width        = 0;
     height       = 0;
@@ -24,11 +24,9 @@ void Texture::Destroy()
 }
 
 Texture::Texture(const Texture &t)
-    : name(), id(t.id), generation(t.generation), width(t.width), height(t.height), type(t.type),  
+    : name(t.name), id(t.id), generation(t.generation), width(t.width), height(t.height), type(t.type),  
     flags(t.flags), MipLevels(t.MipLevels), ChannelCount(t.ChannelCount), 
-    data(t.data ? SystemsManager::GetRenderingSystem()->TextureCopyData(&t) : nullptr) { 
-    SetName(t.name); 
-}
+    data(t.data ? SystemsManager::GetRenderingSystem()->TextureCopyData(&t) : nullptr) { }
 
 // Texture &Texture::operator=(const Texture &t)
 // {
@@ -54,14 +52,14 @@ Texture &Texture::operator=(Texture &&t)
     ChannelCount = t.ChannelCount;
     flags = t.flags;
     generation = t.generation;
-    SetName(t.name);
+    name = t.name;
     data = t.data;
 
     t.id = t.width = t.height = t.generation = 0;
     //t.type = 0;
     t.MipLevels = t.ChannelCount = 0;
     t.flags = 0;
-    MString::Zero(t.name);
+    t.name.Clear();
     t.data = nullptr;
 
     return *this;
@@ -73,14 +71,14 @@ void Texture::Create(const char* name, i32 width, i32 height, i32 ChannelCount, 
     this->height = height;
     this->ChannelCount = ChannelCount;
     this->generation = INVALID::ID;
-    SetName(name);
+    this->name = name;
     this->flags = flags;
     this->generation++;
 }
 
 void Texture::Create(const TextureConfig &config)
 {
-    SetName(config.name);
+    name = config.name;
     width = config.width;
     height = config.height;
     type = config.type;
@@ -96,7 +94,7 @@ void Texture::Create(const TextureConfig &config)
 void Texture::Clear()
 {
     id = width = height = ChannelCount = flags = generation = 0;
-    MString::Zero(name);
+    name.Clear();
 }
 
 Texture& Texture::Copy(const Texture& texture)
@@ -109,14 +107,9 @@ Texture& Texture::Copy(const Texture& texture)
     ChannelCount = texture.ChannelCount;
     flags = texture.flags;
     generation = texture.generation;
-    SetName(texture.name);
+    name = texture.name;
     data = SystemsManager::GetRenderingSystem()->TextureCopyData(&texture);
     return *this;
-}
-
-void Texture::SetName(const char *string)
-{
-    MString::Copy(name, string, TEXTURE_NAME_MAX_LENGTH);
 }
 
 Texture::operator bool() const
