@@ -30,3 +30,13 @@ void Geometry::operator delete[](void *ptr, u64 size)
 {
     MemorySystem::Free(ptr, size, Memory::Array);
 }
+
+void *Material::operator new(u64 size)
+{
+    return MemorySystem::Allocate(size, Memory::MaterialInstance);
+}
+
+void Material::operator delete(void *ptr, u64 size)
+{
+    MemorySystem::Free(ptr, size, Memory::MaterialInstance);
+}

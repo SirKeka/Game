@@ -1,9 +1,8 @@
 #pragma once
 
-#include "resources/geometry.h"
-#include "resources/material.h"
+#include "resources/resource_structs.h"
 
-#define DEFAULT_GEOMETRY_NAME "default"
+constexpr const char* DEFAULT_GEOMETRY_NAME = "default";
 
 /// @brief Конфигурация геометрической системы.
 struct GeometrySystemConfig {

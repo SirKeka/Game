@@ -2,7 +2,6 @@
 #include "resources/texture.h"
 #include "resources/material.h"
 #include "resources/font_resource.hpp"
-#include "resources/geometry.h"
 #include "resources/simple_scene_config.h"
 #include "resources/terrain.h"
 
@@ -12,17 +11,18 @@ struct ShaderConfig;
 namespace eResource
 {
     enum Type : u8 {
-        Text,        // Тип ресурса Text.
-        Binary,      // Тип ресурса Binary.
-        Image,       // Тип ресурса Image.
-        Material,    // Тип ресурса Material.
-        Mesh,        // Тип ресурса Mesh (коллекция конфигураций геометрии).
-        Shader,      // Тип ресурса Shader (или, точнее, конфигурация шейдера).
-        BitmapFont,  // Тип ресурса растрового шрифта.
-        SystemFont,  // Тип ресурса системного шрифта.
-        SimpleScene, // Тип ресурса простой сцены.
-        Terrain,     // Тип ресурса ландшафта
-        Custom,      // Тип пользовательского ресурса. Используется загрузчиками вне основного движка.
+        Text,       // Тип ресурса Text.
+        Binary,     // Тип ресурса Binary.
+        Image,      // Тип ресурса Image.
+        Material,   // Тип ресурса Material.
+        Mesh,       // Тип ресурса Mesh (коллекция конфигураций геометрии).
+        Shader,     // Тип ресурса Shader (или, точнее, конфигурация шейдера).
+        BitmapFont, // Тип ресурса растрового шрифта.
+        SystemFont, // Тип ресурса системного шрифта.
+        Scene,      // Тип ресурса простой сцены.
+        Terrain,    // Тип ресурса ландшафта
+        Audio,      // Аудио ресурс
+        Custom,     // Тип пользовательского ресурса. Используется загрузчиками вне основного движка.
 
         Invalid = 255
     };
@@ -47,7 +47,7 @@ using MeshResource        = Resource<DArray<GeometryConfig>, eResource::Type::Me
 using ShaderResource      = Resource<ShaderConfig, eResource::Type::Shader>;
 using BitmapFontResource  = Resource<BitmapFontResourceData, eResource::Type::BitmapFont>;
 using SystemFontResource  = Resource<SystemFontResourceData, eResource::Type::SystemFont>;
-using SimpleSceneResource = Resource<SimpleSceneConfig, eResource::Type::SimpleScene>;
+using SimpleSceneResource = Resource<SimpleSceneConfig, eResource::Type::Scene>;
 using TerrainResource     = Resource<Terrain::Config, eResource::Type::Terrain>;
 //using CustomResource = Resource<>;
 

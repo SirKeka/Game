@@ -1,4 +1,5 @@
 #include "skybox.h"
+#include "shader.h"
 #include "core/systems_manager.h"
 #include "renderer/rendering_system.h"
 #include "systems/geometry_system.h"

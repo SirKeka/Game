@@ -132,6 +132,7 @@ bool Mesh::Create(MeshConfig &config)
     CreateArray(geometries, sizeof(void*) * GeometryCount);
 
     for (u64 i = 0; i < GeometryCount; i++) {
+        // Получаем указатели на геометрию от системы геометрий и копируем данные
         geometries[i] = GeometrySystem::Acquire(config.GConfigs[i], true);
     }
     state = ResourceState::Created;
@@ -143,23 +144,33 @@ bool Mesh::Initialize()
 {
     if (ResourceName) {
         return true;
+    } else {
+        if (!geometries) {
+            MERROR("Невозможно инициализировать сетку, не указав ни имя ресурса, ни хотя бы одну конфигурацию геометрии.");
+            return false;
+        }
     }
-    return false;
+
+    state = ResourceState::Initialized;
+    return true;
 }
 
 bool Mesh::Load()
 {
+    state = ResourceState::Loading;
     id.Generate();
 
     if (ResourceName) {
         return ::Load(ResourceName.c_str(), this);
     } else {
         for (u32 i = 0; i < GeometryCount; ++i) {
+            // Загружаем геометрию в видеопамять
             GeometrySystem::CreateGeometry(geometries[i]);
             generation = 0;
         }
     }
 
+    state = ResourceState::Loaded;
     return true;
 }
 
@@ -174,6 +185,7 @@ bool Mesh::Unload()
     generation = INVALID::U8ID; // Для верности сделайте геометрию недействительной, чтобы она не пыталась визуализироваться.
     GeometryCount = 0;
     transform = Transform();
+    state = ResourceState::Undefined; // ResourceState::Unloaded;
     return true;
 }
 
@@ -186,19 +198,8 @@ bool Mesh::Destroy()
         }
     }
 
-    // if (name) {
-    //     name.Clear();
-    // }
-
-    if (name) {
-        name.Destroy();
-    }
-    if (ResourceName) {
-        ResourceName.Destroy();
-    }
-    if (ParentName) {
-        ParentName.Destroy();
-    }
+    if (name) { name.Destroy(); }
+    if (ResourceName) { ResourceName.Destroy(); }
 
     return true;
 }

@@ -167,5 +167,15 @@ struct GeometryRenderData
     FVec4 DiffuseColour;
     bool WindingInverted;
 
-    MAPI void CopyData(const struct Geometry* geometry);
+    MAPI void CopyData(const struct Geometry* geometry) {
+        if (geometry) {
+        material           = geometry->material;
+        VertexCount        = geometry->VertexCount;
+        VertexElementSize  = geometry->VertexElementSize;
+        VertexBufferOffset = geometry->VertexBufferOffset;
+        IndexCount         = geometry->IndexCount;
+        IndexElementSize   = geometry->IndexElementSize;
+        IndexBufferOffset  = geometry->IndexBufferOffset;
+        }
+    }
 };

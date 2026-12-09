@@ -2,7 +2,6 @@
 
 #include "core/identifier.h"
 #include "math/transform.h"
-#include "resources/geometry.h"
 
 struct MAPI DebugLine3D {
     Identifier id;

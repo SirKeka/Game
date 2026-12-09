@@ -44,6 +44,12 @@ public:
     template<typename T>
     MAPI bool Load(const char* name, const char* CustomType, void* params, T& OutResource);
 
+    template<typename T>
+    /// @brief Записывает на диск ресурс с заданным именем.
+    /// @param OutResource указатель на записываемый ресурс.
+    /// @return Возвращает true в случае успеха, в противном случае — false.
+    MAPI bool Write(T &OutResource);
+
     /// @brief Выгружает указанный ресурс.
     /// @param resource ссылка на ресурс который нужно выгрузить.
     template<typename T>

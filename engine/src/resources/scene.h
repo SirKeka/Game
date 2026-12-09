@@ -6,8 +6,6 @@
 #include "resources/mesh.h"
 #include "resources/terrain.h"
 
-#include "math/transform.h"
-
 struct FrameData;
 struct Frustum;
 class Camera;
@@ -15,49 +13,61 @@ struct RenderPacket;
 struct Viewport;
 struct GeometryRenderData;
 
-struct SceneGeometryRenderData {
-    u32& count;
-    GeometryRenderData*& data;
+struct SceneAttachment {
+    SceneNodeAttachmentType AttachmentType;
+    // Дескриптор (handle) в графе иерархии.
+    Handle HierarchyNodeHandle;
+    // Дескриптор, служащий индексом в массиве ресурсов заданного типа (например, мешей).
+    Handle ResourceHandle;
 };
 
-struct PendingMesh {
-    Mesh* m;
+enum SceneFlag {
+    SCENE_FLAG_NONE = 0,
+    /// @brief Указывает, можно ли сохранить сцену после внесения в нее изменений 
+    /// (например, режим «только для чтения» используется во время выполнения, 
+    /// режим записи — в редакторе и т. д.).
+    SCENE_FLAG_READONLY = 1
+};
 
-    const char* MeshResourceName;
+// Битовые флаги, используемые при загрузке сцены и т. п.
+using SceneFlags = u32;
 
-    u32 GeometryConfigCount;
-    struct GeometryConfig** GeometryConfigs;
+struct SceneNodeMetadata {
+    // Метаданные считаются устаревшими или отсутствующими, если задан идентификатор INVALID::ID.
+    u32 id;
+
+    // Имя узла.
+    MString name;
+};
+
+struct SceneStaticMeshMetadata {
+    MString ResourceName;
+};
+
+struct SceneTerrainMetadata {
+    MString name;
+    MString ResourceName;
+};
+
+struct SceneSkyboxMetadata {
+    MString CubemapName;
 };
 
 class MAPI Scene 
 {
 public:
-    enum class State {
-        /// @brief создано, но ничего больше.
-        Uninitialized,
-        /// @brief Конфигурация проанализирована, настройка иерархии еще не загружена.
-        Initialized,
-        /// @brief В процессе загрузки иерархии.
-        Loading,
-        /// @brief Все загружено, готово к воспроизведению.
-        Loaded,
-        /// @brief В процессе выгрузки, не готово к воспроизведению.
-        Unloading,
-        /// @brief Выгружено и готово к уничтожению.
-        Unloaded
-    };
-
     u32 id;
-    State state;
+    SceneFlags flags;
+    ResourceState state;
     bool enabled;
 
     MString name;
     MString description;
-
-    Transform SceneTransform;
+    MString ResourceName;
+    MString ResourceFullPath;
 
     // Единственный указатель на направленный свет.
-    DirectionalLight* DirLight;
+    DArray<DirectionalLight> DirLight;
 
     DArray<PointLight> PointLights;
     DArray<Mesh> meshes;
@@ -72,7 +82,7 @@ public:
     // Указатель на конфигурацию сцены, если она указана.
     struct SimpleSceneConfig* config;
 
-    Scene() : id(GlobalSceneID++), state(State::Uninitialized), enabled(false), name(), description(), SceneTransform(), DirLight(nullptr), PointLights(), meshes(), terrains(), PendingMeshes(), skybox(nullptr), grid(), config(nullptr) {}
+    constexpr Scene() : id(GlobalSceneID++), state(ResourceState::Uninitialized), enabled(false), name(), description(), SceneTransform(), DirLight(nullptr), PointLights(), meshes(), terrains(), PendingMeshes(), skybox(nullptr), grid(), config(nullptr) {}
 
     /// @brief Создает новую сцену с заданной конфигурацией со значениями по умолчанию. Ресурсы не выделены. Конфигурация еще не обработана.
     /// @param config Указатель на конфигурацию. Необязательно.

@@ -3,7 +3,6 @@
 #include "math/transform.h"
 #include "math/vertex.h"
 #include "core/identifier.h"
-#include "resources/geometry.h"
 
 struct MAPI DebugBox3D {
     Identifier id;

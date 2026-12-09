@@ -416,7 +416,7 @@ bool ApplicationInitialize(Application& app)
     #pragma endregion
 
     ApplicationRegisterEvents(app);
-    ResourceSystem::RegisterLoader(eResource::Type::SimpleScene, MString(), "scenes");
+    ResourceSystem::RegisterLoader(eResource::Type::Scene, MString(), "scenes");
 
     state->selection.UniqueID = INVALID::ID;
     state->selection.xform = nullptr;
