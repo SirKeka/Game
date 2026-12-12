@@ -336,12 +336,6 @@ public:
         return ptr;
     }
 
-    DArray& SetAllocator(LinearAllocator* allocator) {
-        Destroy();
-        this->allocator = allocator;
-        return *this;
-    }
-
 // private:
     struct Header {
         /// @brief Количество элементов в массиве
@@ -365,7 +359,6 @@ public:
             MemorySystem::ZeroMem(header, sizeof(Header));
             header->type = Frame;
             header->allocator = allocator;
-
         } else {
             if (type == Temp) {
                 header = (Header*)MemorySystem::AllocateTemp(size, true);
