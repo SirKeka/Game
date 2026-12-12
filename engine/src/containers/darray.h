@@ -14,46 +14,34 @@ class MAPI DArray
 {
 // Функции
 public:
-    class Iterator;
-
-    constexpr DArray(AllocatorType type = AllocatorType::Standart) : size(), capacity(), allocator(), data(), type(type) {}
-    constexpr explicit DArray(u32 capacity, AllocatorType type = AllocatorType::Standart, LinearAllocator* allocator = nullptr) : size(), capacity(capacity), allocator(allocator), data(), type(type) { Reserve(capacity); }
-    constexpr explicit DArray(LinearAllocator* allocator) : size(), capacity(), allocator(allocator),  data(), type(allocator ? AllocatorType::Frame : AllocatorType::Standart) {}
-    constexpr DArray(u32 size, u32 capacity, void* array) : size(size), capacity(capacity ? capacity : size), allocator(), data((T*)array), type(AllocatorType::Standart) {}
+    constexpr DArray(AllocatorType type = AllocatorType::Standart) : data((T*)Alloc(sizeof(Header) + sizeof(T), type)) { }
+    constexpr explicit DArray(u32 capacity, AllocatorType type = AllocatorType::Standart, LinearAllocator* allocator = nullptr) : data((T*)Alloc(sizeof(Header) + (sizeof(T) * capacity), type, allocator)) { }
+    constexpr explicit DArray(LinearAllocator* allocator) : data() {}
 
     /// @brief Создает массив с заданным числом элементов, заполненный одним определенным значением
     /// @param count количество элементов
     /// @param value значение, которым должны заполнится все элементы
-    constexpr explicit DArray(u32 count, const T& value) : size(count), capacity(count), allocator(), data((T*)MemorySystem::Allocate(size * sizeof(T), Memory::DArray)), type(AllocatorType::Standart) {
-        for (u64 i = 0; i < size; i++) {
-            data[i] = value;
-        }
+    constexpr explicit DArray(u32 count, const T& value) : data((T*)Alloc(sizeof(Header) + sizeof(T))) {
+        for (u32& size = GetHeader()->size; size < count; size++) { data[size] = value; }
     }
 
     /// @brief Конструктор копирования
     /// @param other динамический массив из которого нужно копировать данные
-    constexpr DArray(const DArray& other) : size(other.size), capacity(other.capacity), allocator(other.allocator), data(), type(other.type) {
-        if (!capacity) {
-            return;
-        }
+    constexpr DArray(const DArray& other) : data() {
+        if (!other.data) { return; }
 
-        data = (T*)(MemorySystem::Allocate(capacity * sizeof(T), Memory::DArray));
-        
-        for (u32 i = 0; i < size; i++) {
-            data[i] = other.data[i];
-        }
+        Header* other_header = other.GetHeader();
+
+        data = (T*)Alloc(sizeof(Header) + (sizeof(T) * other_header->size), other_header->type, other_header->allocator);
+
+        u32& size = GetHeader()->size;
+        for (; size < other_header->size; size++) { data[size] = other.data[size]; }
     }
     /// @brief Конструктор перемещения
     /// @param other динамический массив из которого нужно переместить данные
-    constexpr DArray(DArray&& other) : size(other.size), capacity(other.capacity), allocator(other.allocator), data(other.data), type(other.type) {
-        other.size = other.capacity = 0; other.data = nullptr; other.allocator = nullptr;
-    }
+    constexpr DArray(DArray&& other) : data(other.data) { other.data = nullptr; }
 
-    ~DArray() {
-        if(data) {
-            Destroy();
-        }
-    }
+    ~DArray() { Destroy(); }
 
     // Операторы--------------------------------------------------------------------------------
 
@@ -62,104 +50,72 @@ public:
     /// @param darr константная ссылка на массив данные которого нужно присвоить
     /// @return Возвращает ссылку на динамический массив
     DArray& operator=(const DArray& da) {
-        if (!da) {
-            return *this;
-        }
+        if (!da) { return *this; }
         
-        Clear();
-        if (!data && capacity < da.size) {
-            Resize(da.size);
+        Header* header = nullptr;
+        Header* da_header = da.GetHeader();
+        if (data) {
+            header = GetHeader();
+            if (header->size > 0) { Clear(); }
+            Resize(da_header->size);
+        } else {
+            data = (T*)Alloc(sizeof(Header) + (da_header->size * sizeof(T)), da_header->type, da_header->allocator);
+            header = GetHeader();
         }
-        for (u64 i = 0; i < da.size; i++) {
-            data[i] = da.data[i];
-        }
-        size = da.size;
-        allocator = da.allocator;
+
+        for (u64 i = 0; i < da_header->size; i++) { data[i] = da.data[i]; }
+        header->size = da_header->size;
+        header->allocator = da_header->allocator;
         
         return *this;
     }
 
     DArray& operator=(DArray&& darr) {
-        if (data && type == AllocatorType::Standart) {
-            Clear();
-            MemorySystem::Free(data, capacity * sizeof(T), Memory::DArray);
-        }
+        if (data) { Destroy(); }
         data = darr.data;
-        size = darr.size;
-        capacity = darr.capacity;
-        allocator = darr.allocator;
-        darr.data = nullptr; darr.allocator = nullptr;
-        darr.size = darr.capacity = 0;
+        darr.data = nullptr;
         return *this;
     }
 
     explicit operator bool() const {
-        return data && capacity && size > 0;
+        return data;
     }
 
     // Доступ к элементу------------------------------------------------------------------------
 
-    constexpr T& operator [] (u32 index) {
-#if defined(_DEBUG)
-        if (index >= size) {
-            MFATAL("Индекс получаемого элемента данных больше чем размер массива. Будет возвращен последний элемент");
-            return data[size];
-        }
-#endif
-        return data[index];
-    }
+    constexpr T& operator [] (u32 index) { return data[index]; }
+    constexpr const T& operator [] (u32 index) const { return data[index]; }
 
-    // Доступ к элементу
-    constexpr const T& operator [] (u32 index) const {
-#if defined(_DEBUG)
-        if (index >= size) {
-            MFATAL("Индекс получаемого элемента данных больше чем размер массива. Будет возвращен последний элемент");
-            return data[size];
-        }
-#endif
-        return data[index];
-    }
-
-    void Create(T* data, u32 size, AllocatorType type = AllocatorType::Standart) {
-        if (this->data) {
-            MERROR("Динамический массив уже был создан!");
-            return;
-        }
-        
-        this->data = data;
-        this->size = capacity = size;
-        this->type = type;
-    }
+    // void Create(T* data, u32 size, AllocatorType type = AllocatorType::Standart) {
+    //     if (this->data) {
+    //         MERROR("Динамический массив уже был создан!");
+    //         return;
+    //     }
+    //     
+    //     this->data = data;
+    //     this->size = capacity = size;
+    //     this->type = type;
+    // }
 
     /// @brief Находит самый левый узел в дереве (минимальный ключ) и возвращает итератор на него.
-    Iterator begin() {
-        return Iterator(data);
-    }
+    T* begin() { return data; }
 
-    const Iterator begin() const {
-        return Iterator(data);
-    }
+    const T* begin() const { return data; }
 
-    Iterator end() {
-        return Iterator(data + size);
-    }
+    T* end() { return data ? data + Length() : nullptr; }
 
-    const Iterator end() const {
-        return Iterator(data + size);
-    }
+    const T* end() const { return data ? data + Length() : nullptr; }
 
     // ------------------------------------------------------------------------Доступ к элементу
 
     /// @brief Возвращает указатель на базовый массив, служащий хранилищем элементов.
     /// @return Указатель на базовый массив, служащий хранилищем элементов.
-    MINLINE T* Data() {
-        return data;
-    }
+    MINLINE T* Data() { return data; }
+
     /// @brief Возвращает указатель на базовый массив, служащий хранилищем элементов.
     /// @return Указатель на базовый массив.
-    constexpr T* Data() const {
-        return data;
-    }
+    constexpr T* Data() const { return data; }
+
     // Емкость----------------------------------------------------------------------------------
 
     /// @brief Увеличивает емкость массива (общее количество элементов, 
@@ -169,36 +125,24 @@ public:
     /// @param NewCap величина памяти которой нужно зарезервировать. 
     /// ПРИМЕЧАНИЕ: если ничего не указано или указан 0, то резервируется 2 при capacity = 2 или х2 при capacity > 0
     void Reserve(u32 NewCap = 0) {
-        if (capacity && capacity == NewCap) {
-            return;
-        }
+        if (!data) { return; }
+        
+        Header* header = GetHeader();
+        u32& capacity = header->capacity;
+        if (capacity == NewCap) { return; }
 
         u64 CurrentSize = capacity * sizeof(T);
         
-        if (NewCap == 0) {
-            capacity = capacity ? capacity * 2 : 2;
-        } else {
-            capacity = NewCap;
-        }
+        capacity = NewCap ? NewCap : capacity * 2;
 
         u64 NewSize = capacity * sizeof(T); 
         T* NewData = nullptr;
         using enum AllocatorType;
-        switch (type) {
-        case Temp:
-            NewData = AllocateTemp<T>(NewSize, true);
-            break;
-        case Frame:
-            if (CurrentSize == 0) {
-                data = (T*)allocator->Allocate(NewSize);
-            } else {
-                allocator->Allocate(NewSize - CurrentSize);
-            }
-            return;
-        
-        default:
-            NewData = (T*)MemorySystem::Allocate(NewSize, Memory::DArray, true);
-            break;
+        if (header->type == Frame) {
+            if (CurrentSize == 0) { data = (T*)header->allocator->Allocate(NewSize); } 
+            else { header->allocator->Allocate(NewSize - CurrentSize); }
+        } else {
+            NewData = (T*)Alloc(NewSize + sizeof(Header), header->type);
         }
 
         if (!NewData) {
@@ -212,75 +156,60 @@ public:
 
     /// @brief Уменьшает емкость(capacity) массива до размера(size)
     void ShrinkToFit() {
-        if (capacity > size && type == AllocatorType::Standart) {
+        u32 size = Length();
+        u32 capacity = Capacity();
+        if (capacity > size && GetHeader()->type == AllocatorType::Standart) {
             MemorySystem::Free(data + size, (capacity - size) * sizeof(T), Memory::DArray);
             capacity = size;
         }
     }
 
-    /// @return количество элементов контейнера
-    constexpr u32 Length() const {
-        return size;
-    }
     /// @return количество зарезервированных ячеек памяти типа Т
-    constexpr u32 Capacity() const {
-        return capacity;
-    }
+    constexpr u32 Capacity() const { return data ? GetHeader()->capacity : 0; }
+
+    /// @return количество элементов контейнера
+    constexpr u32 Length() const { return data ? GetHeader()->size : 0; }
 
     //-----------------------------------------------------------------------------------Емкость
     // Модифицирующие методы--------------------------------------------------------------------
 
     void Destroy() {
-        if (!data) {
-            return;
-        }
+        if (!data) { return; }
         
         Clear();
 
-        switch (type) {
+        Header* header = GetHeader();
+        switch (header->type) {
         case AllocatorType::Temp: case AllocatorType::Frame:
             break;
         
         default:
-            MemorySystem::Free(data, sizeof(T) * capacity, Memory::DArray);
+            MemorySystem::Free(header, (sizeof(T) * header->capacity) + sizeof(Header), Memory::DArray);
             break;
         }
         
-        size = capacity = 0;
         data = nullptr;
     }
 
     /// @brief Очищает массив. Емкость остается прежней.
     void Clear() {
-        if (data && size){
-            for (u32 i = 0; i < size; i++) {
+        Header* header = GetHeader();
+        if (data && header->size){
+            for (u32 i = 0; i < header->size; i++) {
                 data[i].~T();
             }
             
-            size = 0;
+            header->size = 0;
         }
-    }
-
-    /// @return Возвращает указатель на новый элемент в конце списка, для его последующего заполнения
-    T* PushBack() {
-        if(size == capacity) {
-            Reserve();
-        }
-
-        T* ptr = &data[size];
-        size++;
-
-        return ptr;
     }
  
     /// @return Возвращает ссылку на новый элемент в конце списка, для его последующего заполнения
     T& Acquire() {
-        if(size == capacity) {
-            Reserve();
-        }
+        Header* header = GetHeader();
+        if(header->size == header->capacity) { Reserve(); }
 
-        T& ref = data[size];
-        size++;
+        T& ref = data[header->size];
+        header->size++;
 
         return ref;
     }
@@ -288,38 +217,36 @@ public:
     /// @brief Добавляет заданное значение элемента в конец контейнера.
     /// @param value элемент который нужно поместить в конец контейнера.
     void PushBack(const T& value) {
-        if(size == capacity) {
-            Reserve();
-        }
-        data[size] = value;
-        size++;
+        Header* header = GetHeader();
+        if(header->size == header->capacity) { Reserve(); }
+        data[header->size] = value;
+        header->size++;
     }
 
     /// @brief Перемещает заданное значение элемента в конец контейнера.
     /// @param value элемент который нужно переместить в конец контейнера.
     void PushBack(T&& value)
     {
-        if(size == capacity) {
-            Reserve();
-        }
-        data[size] = (T&&)value;
-        size++;
+        Header* header = GetHeader();
+        if(header->size == header->capacity) { Reserve(); }
+        data[header->size] = (T&&)value;
+        header->size++;
     }
 
     template<typename... Args>
     T& EmplaceBack(Args&&... args) {
-        if(size == capacity) {
-            Reserve();
-        }
-        data[size] = T(std::forward<Args>(args)...); 
-        return data[size++];
+        Header* header = GetHeader();
+        if(header->size == header->capacity) { Reserve(); }
+        data[header->size] = T(std::forward<Args>(args)...); 
+        return data[header->size++];
     }
 
     /// @brief Удаляет последний элемент контейнера.
     void PopBack() {
-        if(size > 0) {
-            data[size].~T();
-            size--;
+        Header* header = GetHeader();
+        if(header->size > 0) {
+            data[header->size].~T();
+            header->size--;
         }
     }
 
@@ -327,19 +254,16 @@ public:
     /// @param value элемент, который нужно ставить.
     /// @param index индекс элемента в контейнере.
     void Insert(const T& value, u32 index) {
-        if (index >= size) {
-            MERROR("Индекс за пределами этого массива! Длина: %i, индекс: %index", size, index);
-        }
+        Header* header = GetHeader();
+        if (index >= header->size) { MERROR("Индекс за пределами этого массива! Длина: %i, индекс: %index", header->size, index); }
 
-        if(index > size) {
-            Resize(size + 1, value);
-        }
+        if (index > header->size) { Resize(header->size + 1, value); }
 
         // Если не последний элемент, скопируйте остальное наружу.
-        if (index != size - 1) {
-            MemorySystem::CopyMem((data + index), (data + index + 1), size - 1);
+        if (index != header->size - 1) {
+            MemorySystem::CopyMem((data + index), (data + index + 1), header->size - 1);
         }
-        size++;
+        header->size++;
     }
 
     /// @brief Вставляет в конец массива данные между начальным и конечным итератором
@@ -350,24 +274,24 @@ public:
         u64 count = end - begin;
         if (!count) return;
 
-        if (!capacity && !size) {
-            Resize(count);
-        } else {
+        Header* header = GetHeader();
+        u32& size = header->size;
+        u32 capacity = header->capacity;
+
+        if (!capacity && !size) {  Resize(count); } 
+        else {
             u32 free = capacity - size;
-            if (free < count) {
-                Reserve(count - free);
-            }
+            if (free < count) { Reserve(count - free); }
         }
 
-        for (; begin != end; begin++, size++) {
-            data[size] = *begin;
-        }
+        for (; begin != end; begin++, size++) { data[size] = *begin; }
     }
 
     /// @brief Достает выбранный элемент.
     /// @param index индекс элемента который нужно удалить.
     /// @param value указатель для хранения извлеченного элемента. 
     void PopAt(u64 index) {
+        u32& size = GetHeader()->size;
         if (index >= size) MERROR("Индекс за пределами этого массива! Длина: %i, индекс: %index", size, index);
 
         // if (value) {
@@ -385,24 +309,19 @@ public:
 
     /// @brief Изменяет размер контейнера, чтобы он содержал NewSize элементов инициализируемых по умолчанию.
     void Resize(u32 NewSize) {
-        if(NewSize > capacity) {
-            Reserve(NewSize);
-        }
-        size = NewSize;
+        Header* h = GetHeader();
+        if (NewSize > h->capacity) { Reserve(NewSize); }
+        h->size = NewSize;
     }
 
     /// @brief Изменяет размер контейнера, чтобы он содержал NewSize value элементов.
     /// @param NewSize новый размер контейнера
     void Resize(u32 NewSize, const T& value) {
+        u32 capacity = Capacity();
         if(NewSize > capacity) {
             Reserve(NewSize);
-            // ЗАДАЧА: изменить
-            for (u32 i = size; i < NewSize; i++) {
-                data[i] = value;
-            }
-        
+            for (u32& size = GetHeader()->size; size < NewSize; size++) { data[size] = value; }
         }
-        size = NewSize;
     }
 
     /// @brief Функция перемещает данные из вектора, после чего его длина и емкость становятся равными нулю.
@@ -412,7 +331,8 @@ public:
         T* ptr = data;
         ShrinkToFit();
         data = nullptr;
-        size = capacity = 0;
+        Header* h = GetHeader();
+        h->size = h->capacity = 0;
         return ptr;
     }
 
@@ -422,117 +342,45 @@ public:
         return *this;
     }
 
-    // Итератор
-    class Iterator {
-    public:
-        constexpr Iterator(T* ptr) : data(ptr) {}
-
-        // Разыменование
-        T& operator*() const { return *data; }
-        T* operator->() const { return data; }
-
-        // Префиксный инкремент
-        Iterator& operator++() {
-            ++data;
-            return *this;
-        }
-
-        // Постфиксный инкремент
-        Iterator operator++(int) {
-            Iterator tmp = *this;
-            ++(*this);
-            return tmp;
-        }
-
-        // Декремент (для полноты, можно убрать, если не нужен)
-        Iterator& operator--() {
-            --data;
-            return *this;
-        }
-
-        Iterator operator--(int) {
-            Iterator tmp = *this;
-            --(*this);
-            return tmp;
-        }
-
-        // Арифметика итераторов
-        Iterator operator+(u64 n) const {
-            return Iterator(data + n);
-        }
-
-        Iterator operator-(u64 n) const {
-            return Iterator(data - n);
-        }
-
-        Iterator& operator+=(u64 n) {
-            data += n;
-            return *this;
-        }
-
-        Iterator& operator-=(u64 n) {
-            data -= n;
-            return *this;
-        }
-
-        // Вычитание итераторов: даёт расстояние
-        u64 operator-(const Iterator& other) const {
-            return data - other.data;
-        }
-
-        // Сравнение
-        bool operator==(const Iterator& other) const {
-            return data == other.data;
-        }
-
-        bool operator!=(const Iterator& other) const {
-            return !(*this == other);
-        }
-
-        bool operator<(const Iterator& other) const {
-            return data < other.data;
-        }
-
-        bool operator<=(const Iterator& other) const {
-            return data <= other.data;
-        }
-
-        bool operator>(const Iterator& other) const {
-            return data > other.data;
-        }
-        
-        bool operator>=(const Iterator& other) const {
-            return data >= other.data;
-        }
-
-    private:
-        T* data = nullptr;
-    };
-
 // private:
-    // Переменные
-    /// @brief Количество элементов в массиве
-    u32 size;
-    /// @brief Выделенная память под данное количество элементов
-    u32 capacity;
-    /// @brief Размер одного элемента в байтах
-    // u32 elementSize;
-    /// @brief Указатель на линейный(кадровый) аллокатор
-    LinearAllocator* allocator;
+    struct Header {
+        /// @brief Количество элементов в массиве
+        u32 size;
+        /// @brief Выделенная память под данное количество элементов
+        u32 capacity;
+        AllocatorType type;
+        /// @brief Размер одного элемента в байтах
+        // u32 elementSize;
+        /// @brief Указатель на линейный(кадровый) аллокатор
+        LinearAllocator* allocator;
+    } ;
     /// @brief Указатель на область памяти где хранятся элементы
     T* data;
-    AllocatorType type;
 
-    constexpr T* Alloc(u64 size) {
+    constexpr void* Alloc(u64 size, AllocatorType type = AllocatorType::Standart, LinearAllocator* allocator = nullptr) {
         using enum AllocatorType;
-        switch (type) {
-        case Temp:
-            return AllocateTemp<T>(size, true);
-        case Frame: 
-            return (T*)allocator->Allocate(size);
-        default:
-            type = Standart;
-            return (T*)MemorySystem::Allocate(size, Memory::DArray, true);
+        Header* header = nullptr;
+        if (allocator) {
+            header = (Header*)allocator->Allocate(size);
+            MemorySystem::ZeroMem(header, sizeof(Header));
+            header->type = Frame;
+            header->allocator = allocator;
+
+        } else {
+            if (type == Temp) {
+                header = (Header*)MemorySystem::AllocateTemp(size, true);
+                header->type = Temp;
+            } else {
+                header = (Header*)MemorySystem::Allocate(size, Memory::DArray, true);
+                header->type = Standart;
+            }
         }
+
+        header->capacity = size;
+        
+        return (header + 1);
     };
+
+    constexpr Header* GetHeader()       { return data ? (((Header*)data) - 1) : nullptr; }
+    constexpr Header* GetHeader() const { return data ? (((Header*)data) - 1) : nullptr; }
 };

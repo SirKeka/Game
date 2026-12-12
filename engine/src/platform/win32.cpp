@@ -325,9 +325,9 @@ bool PlatformDynamicLibraryLoadFunction(const char* name, DynamicLibrary& librar
         return false;
     }
 
-    auto f = library.functions.PushBack();
-    f->pfn = reinterpret_cast<void*>(fAddr);
-    f->name = name;
+    auto f = library.functions.Acquire();
+    f.pfn = reinterpret_cast<void*>(fAddr);
+    f.name = name;
 
     return true;
 }
