@@ -551,4 +551,7 @@ struct SceneConfig {
     MString ResourceFullPath;
 
     DArray<SceneNodeConfig> nodes;
+
+    void* operator new(u64 size);
+    void operator delete(void* ptr, u64 size);
 };

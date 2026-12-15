@@ -5,7 +5,8 @@
 #include "resources/resource_structs.h"
 #include "core/identifier.h"
 
-struct MAPI DebugGrid {
+class MAPI DebugGrid {
+public:
     enum Orientation {
         /// @brief Сетка, которая лежит «плоско» в мире вдоль плоскости земли (y-плоскости). Это конфигурация по умолчанию.
         XZ = 0,

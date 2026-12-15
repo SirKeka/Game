@@ -34,7 +34,7 @@ bool ResourceLoader::Load(const char *name, void *params, SimpleSceneResource &O
     }
 
     OutResource.FullPath = FullFilePath;
-    SimpleSceneConfig& data = OutResource.data;
+    SceneConfig& data = OutResource.data;
 
     data.name = name;
     data.DirectionalLightConfig.ShadowDistance = SHADOW_DISTANCE_DEFAULT;

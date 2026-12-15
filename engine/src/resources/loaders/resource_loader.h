@@ -5,7 +5,7 @@
 #include "resources/simple_scene_config.h"
 #include "resources/terrain.h"
 
-struct SimpleSceneConfig;
+struct SceneConfig;
 struct ShaderConfig;
 
 namespace eResource
@@ -47,7 +47,7 @@ using MeshResource        = Resource<DArray<GeometryConfig>, eResource::Type::Me
 using ShaderResource      = Resource<ShaderConfig, eResource::Type::Shader>;
 using BitmapFontResource  = Resource<BitmapFontResourceData, eResource::Type::BitmapFont>;
 using SystemFontResource  = Resource<SystemFontResourceData, eResource::Type::SystemFont>;
-using SimpleSceneResource = Resource<SimpleSceneConfig, eResource::Type::Scene>;
+using SimpleSceneResource = Resource<SceneConfig, eResource::Type::Scene>;
 using TerrainResource     = Resource<Terrain::Config, eResource::Type::Terrain>;
 //using CustomResource = Resource<>;
 

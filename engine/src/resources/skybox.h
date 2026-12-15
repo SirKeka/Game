@@ -4,8 +4,9 @@
 
 struct Geometry;
 
-struct MAPI Skybox
+class MAPI Skybox
 {
+public:
     /// @brief Конфигурация скайбокса
     /// @param const_char*_CubemapName имя кубической карты, которая будет использоваться для скайбокса.
     struct Config {

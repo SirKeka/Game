@@ -1,6 +1,7 @@
 #pragma once
 
 #include "containers/array.h"
+#include "core/graphs/hierarchy_graph.h"
 #include "resources/debug/debug_grid.h"
 #include "resources/lighting_structures.h"
 #include "resources/mesh.h"
@@ -68,26 +69,69 @@ public:
 
     // Единственный указатель на направленный свет.
     DArray<DirectionalLight> DirLight;
+    // ЗАДАЧА: Удалить это
+    // Индексы массива вложений для поиска в xform.
+    u32* DirectionalLightAttachmentIndices;
+    // Массив вложений для сцены для направленного освещения.
+    SceneAttachment* DirectionalLightAttachments;
 
     DArray<PointLight> PointLights;
-    DArray<Mesh> meshes;
-    DArray<Terrain> terrains;
-    DArray<PendingMesh> PendingMeshes;
+    // ЗАДАЧА: Удалить это
+    // Индексы массива вложений для поиска в xform.
+    u32* PointLightAttachmentIndices;
+    // Массив вложений сцены для точечного освещения.
+    SceneAttachment* PointLightAtachments;
 
-    struct Skybox* skybox;
+    DArray<Mesh> meshes;
+    // ЗАДАЧА: Удалить это
+    // Индексы массива вложений для поиска в xform.
+    u32* MeshAttachmentIndices;
+    // Массив вложений сцены для сеток.
+    SceneAttachment* MeshAttachments;
+    // Массив метаданных сетки.
+    SceneStaticMeshMetadata* MeshMetadata;
+
+    DArray<Terrain> terrains;
+    // ЗАДАЧА: Удалить это
+    // Индексы массива вложений для поиска в xform.
+    u32* TerrainAttachmentIndices;
+    // Массив вложений сцен для ландшафтов.
+    SceneAttachment* TerrainAttachments;
+    // Массив метаданных местности.
+    SceneTerrainMetadata* TerrainMetadata;
+
+    DArray<class Skybox> skybox;
+    // ЗАДАЧА: Удалить это
+    // Индексы массива вложений для поиска в xform.
+    u32* SkyboxAttachmentIndices;
+    // Массив вложений сцен для скайбоксов.
+    SceneAttachment* SkyboxAttachments;
+    // Массив метаданных скайбокса.
+    SceneSkyboxMetadata* SkyboxMetadata;
 
     // Сетка для сцены.
     DebugGrid grid;
 
     // Указатель на конфигурацию сцены, если она указана.
-    struct SimpleSceneConfig* config;
+    struct SceneConfig* config;
 
-    constexpr Scene() : id(GlobalSceneID++), state(ResourceState::Uninitialized), enabled(false), name(), description(), SceneTransform(), DirLight(nullptr), PointLights(), meshes(), terrains(), PendingMeshes(), skybox(nullptr), grid(), config(nullptr) {}
+    HierarchyQraph hierarchy;
+
+    // Массив метаданных узла, индексированный дескриптором графа иерархии.
+    // Помечено как неиспользуемое по id == INVALID::ID
+    // Размер этого массива всегда равен максимальному id+1. Не сжимается при разрушении узла.
+    SceneNodeMetadata* NodeMetadata;
+
+    // Количество выделенных в данный момент метаданных node_metadata.
+    u32 NodeMetadataCount;
+
+    Scene() = default;
+    // constexpr Scene() : id(GlobalSceneID++), state(ResourceState::Uninitialized), enabled(false), name(), description(), DirLight(nullptr), PointLights(), meshes(), terrains(), skybox(nullptr), grid(), config(nullptr) {}
 
     /// @brief Создает новую сцену с заданной конфигурацией со значениями по умолчанию. Ресурсы не выделены. Конфигурация еще не обработана.
     /// @param config Указатель на конфигурацию. Необязательно.
     /// @return True в случае успеха; в противном случае false.
-    bool Create(SimpleSceneConfig* config = nullptr);
+    bool Create(SceneFlags flags, SceneConfig* config = nullptr);
 
     /// @brief Уничтожает заданную сцену. Сначала выполняет выгрузку, если сцена загружена.
     /// @return True в случае успеха; в противном случае false.
@@ -120,84 +164,6 @@ public:
     /// @param FarClip расстояние до дальней плоскости отсечения от позиции наблюдателя.
     /// @param rFrameData константная ссылка на данные текущего кадра.
     void UpdateLODfromViewPosition(FVec3 ViewPosition, f32 NearClip, f32 FarClip, const FrameData& rFrameData);
-
-    /// @brief Добавляет направленый источник освещения на сцену
-    /// @param name название направленного источника света
-    /// @param light направленный источник освещения
-    /// @return True в случае успеха; в противном случае false.
-    bool AddDirectionalLight(const char* name, DirectionalLight& light);
-
-    /// @brief Добавляет точечный источник освещения на сцену
-    /// @param name название точечного источника света
-    /// @param light точечный источник освещения
-    /// @return True в случае успеха; в противном случае false.
-    bool AddPointLight(const char* name, PointLight& light);
-
-    /// @brief Добавляет сетку на сцену
-    /// @param name название сетки
-    /// @param m сетка
-    /// @return True в случае успеха; в противном случае false.
-    bool AddMesh(const char* name, Mesh& m);
-
-    /// @brief Добавляет скайбокс на сцену
-    /// @param name название скайбокса
-    /// @param sb скайбокс
-    /// @return True в случае успеха; в противном случае false.
-    bool AddSkybox(const char* name, Skybox& sb);
-
-    /// @brief Добавляет ландшафт на сцену
-    /// @param name назване ландшафта
-    /// @param terrain ландшафт, который нужно добавить на сцену.
-    /// @return True в случае успеха; в противном случае false.
-    bool AddTerrain(const char* name, Terrain& terrain);
-
-    /// @brief 
-    /// @return Структуру направленного света
-    DirectionalLight* GetDirectionalLight(const char* name);
-
-    /// @brief 
-    /// @return Структуру точечного освещения
-    PointLight* GetPointLight(const char* name);
-
-    /// @brief 
-    /// @return Структуру сетки
-    Mesh* GetMesh(const MString& name);
-
-    /// @brief 
-    /// @return Скайбокс
-    Skybox* GetSkybox(const char* name);
-
-    /// @brief 
-    /// @param name название ландшафта, который нужно получить из сцены
-    /// @return Ландшафт
-    Terrain* GetTerrain(const char* name);
-
-    Transform* GetTransform(Identifier UniqueID);
-
-    /// @brief Удаляет направленный источник освещения из сцены
-    /// @param light направленный источник освещения
-    /// @return true если удаление прошло успешно, иначе false
-    bool RemoveDirectionalLight();
-
-    /// @brief Удаляет точечный источник освещения.
-    /// @param light точечный источник освещения
-    /// @return true если удаление прошло успешно, иначе false
-    bool RemovePointLight(const MString& name, PointLight& light);
-
-    /// @brief Удаляет сетку со сцены.
-    /// @param m сетка
-    /// @return true если удаление прошло успешно, иначе false
-    bool RemoveMesh(const char* name);
-
-    /// @brief Удвляет скайбокс со сцены.
-    /// @param sb скайбокс
-    /// @return true если удаление прошло успешно, иначе false
-    bool RemoveSkybox(const char* name);
-
-    /// @brief Удаляет ландшафт из сцены
-    /// @param name название ландшафта, который нужно удалить
-    /// @return true если удаление прошло успешно, иначе false
-    bool RemoveTerrain(const char* name);
 
     bool Raycast(const struct Ray& ray, struct RaycastResult& OutResult);
 
