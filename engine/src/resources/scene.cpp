@@ -10,9 +10,10 @@
 #include "systems/camera_system.h"
 #include "systems/light_system.h"
 #include "systems/resource_system.h"
+#include "systems/xform_system.h"
 #include "utils/sort.h"
 
-struct SimpleSceneDebugData {
+struct SceneDebugData {
     DebugBox3D box;
     DebugLine3D line;
 
@@ -48,19 +49,44 @@ static i32 GeometryDistanceCompare(void* a, void* b) {
     return 0;
 }
 
-bool Scene::Create(SimpleSceneConfig *config)
+bool Scene::Create(SceneFlags flags, SceneConfig *config)
 {
+    this->flags = flags;
     enabled = false;
-    state = State::Uninitialized;
-    SceneTransform = Transform();
+    state = ResourceState::Uninitialized;
     id = ++GlobalSceneID;
 
-    // Внутренние «списки» визуализируемых объектов.
-    DirLight = nullptr;
-    skybox = nullptr;
+    // Внутренние «списки» объектов, доступных для отрисовки.
+    {
+        DirLights    = DArray<DirectionalLight>(2);
+        PointLights = DArray<PointLight>(2);
+        meshes      = DArray<Mesh>(2);
+        terrains    = DArray<Terrain>(2);
+        skyboxes    = DArray<Skybox>(2);
+    
+        // Внутренние списки вложений.
+        MeshAttachments                   = DArray<SceneAttachment>(2);
+        MeshAttachmentIndices             = DArray<u32>(2);
+        TerrainAttachments                = DArray<SceneAttachment>(2);
+        TerrainAttachmentIndices          = DArray<u32>(2);
+        SkyboxAttachments                 = DArray<SceneAttachment>(2);
+        SkyboxAttachmentIndices           = DArray<u32>(2);
+        DirectionalLightAttachments       = DArray<SceneAttachment>(2);
+        DirectionalLightAttachmentIndices = DArray<u32>(2);
+        PointLightAtachments              = DArray<SceneAttachment>(2);
+        PointLightAttachmentIndices       = DArray<u32>(2);
+    }
 
+    bool IsReadonly = ((flags & (u32)SceneFlag::Readonly) != 0);
+    if (IsReadonly) {
+        MeshMetadata    = DArray<SceneStaticMeshMetadata>(2);
+        TerrainMetadata = DArray<SceneTerrainMetadata>(2);
+        SkyboxMetadata =  DArray<SceneSkyboxMetadata>(2);
+    }
+
+    // ЗАДАЧА: Не сохранять конфигурацию после завершения загрузки сцены. Удалять конфигурацию, как только загрузка будет завершена.
     if (config) {
-        this->config = new SimpleSceneConfig((SimpleSceneConfig&&)*config);
+        this->config = new SceneConfig((SceneConfig&&)*config);
     }
 
     DebugGrid::Config GridConfig {
@@ -82,200 +108,344 @@ bool Scene::Destroy()
     return true;
 }
 
+void Scene::NodeInitialize(Handle ParentHandle, SceneNodeConfig &NodeConfig)
+{
+    bool IsReadonly = ((flags & (u32)SceneFlag::Readonly) != 0);
+
+    // Получите преобразование (xform), если оно настроено.
+    auto XformSys = SystemsManager::GetXformSystem();
+    Handle XformHandle;
+    if (NodeConfig.xform) { 
+        XformHandle = XformSys->XformCreate(NodeConfig.xform->position, NodeConfig.xform->rotation, NodeConfig.xform->scale);
+    } else {
+        XformHandle = Handle();
+    }
+
+    // Добавить узел в иерархию.
+    Handle NodeHandle = hierarchy.AddChild(ParentHandle, XformHandle);
+
+    if (!IsReadonly) {
+        NodeMetadataEnsureAllocated(NodeHandle.HandleIndex);
+        if (NodeConfig.name) {
+            SceneNodeMetadata& m = NodeMetadata[NodeHandle.HandleIndex];
+            m.id = NodeHandle.HandleIndex;
+            m.name = (MString&&)NodeConfig.name;
+        }
+    }
+    // ЗАДАЧА: При необходимости сделайте то же самое для вложений.
+
+    // Обработать конфигурации привязки.
+    if (NodeConfig.attachments) {
+        u32 AttachmentCount = NodeConfig.attachments.Length();
+        for (u32 i = 0; i < AttachmentCount; ++i) {
+            SceneNodeAttachmentConfig& AttachmentConfig = NodeConfig.attachments[i];
+            SceneNodeAttachmentType AttachmentType = AttachmentConfig.type;
+            switch (AttachmentType) {
+            default:
+            case SceneNodeAttachmentType::Unknown:
+                MERROR("В конфигурации обнаружен тип вложения, который не удалось распознать. Это вложение будет проигнорировано.");
+                continue;
+            case SceneNodeAttachmentType::Static_Mesh: {
+                auto TypedAttachmentConfig = (SceneNodeAttachmentStaticMesh*)AttachmentConfig.AttachmentData;
+
+                if (!TypedAttachmentConfig->ResourceName) {
+                    MWARN("Некорректная конфигурация меша: требуется указать resource_name.");
+                    return;
+                }
+
+                // Создать конфигурацию меша, затем создать сам меш.
+                MeshConfig NewMeshConfig {};
+                NewMeshConfig.ResourceName = TypedAttachmentConfig->ResourceName;
+                Mesh NewMesh {};
+                if (!NewMesh.Create(NewMeshConfig)) {
+                    MERROR("Не удалось создать новый меш в сцене.");
+                    return;
+                }
+
+                if (!NewMesh.Initialize()) {
+                    MERROR("Не удалось инициализировать статический меш.");
+                    return;
+                } else {
+                    // Найти свободный слот для статического меша и занять его либо добавить новый.
+                    u32 ResourceIndex = INVALID::ID;
+                    u32 count = meshes.Length();
+                    for (u32 i = 0; i < count; ++i) {
+                        if (meshes[i].state == ResourceState::Undefined) {
+                            // Слот найден — использовать его.
+                            ResourceIndex = i;
+                            meshes[i] = NewMesh;
+                            MeshAttachments[i].ResourceHandle = Handle(ResourceIndex);
+                            MeshAttachments[i].HierarchyNodeHandle = NodeHandle;
+                            MeshAttachments[i].AttachmentType = SceneNodeAttachmentType::Static_Mesh;
+                            MeshAttachmentIndices[i] = ResourceIndex;
+                            // В режиме редактирования сохранить метаданные.
+                            if (!IsReadonly) {
+                                MeshMetadata[i].ResourceName = TypedAttachmentConfig->ResourceName;
+                            }
+                            break;
+                        }
+                    }
+                    if (ResourceIndex == INVALID::ID) {
+                        meshes.PushBack(NewMesh);
+                        ResourceIndex = count;
+                        MeshAttachmentIndices.PushBack(ResourceIndex);
+                        SceneAttachment& MeshAttachment = MeshAttachments.Acquire();
+                        MeshAttachment.ResourceHandle = Handle(ResourceIndex);
+                        MeshAttachment.HierarchyNodeHandle = NodeHandle;
+                        MeshAttachment.AttachmentType = SceneNodeAttachmentType::Static_Mesh;
+                        // В режиме редактирования сохранить метаданные.
+                        if (!IsReadonly) {
+                            SceneStaticMeshMetadata& NewMeshMetadata = MeshMetadata.Acquire();
+                            NewMeshMetadata.ResourceName = TypedAttachmentConfig->ResourceName;
+                        }
+                    }
+                }
+            } break;
+            case SceneNodeAttachmentType::Terrain: {
+                auto TypedAttachment = (SceneNodeAttachmentTerrain*)AttachmentConfig.AttachmentData;
+
+                if (!TypedAttachment->ResourceName) {
+                    MWARN("Некорректная конфигурация ландшафта: требуется указать ResourceName.");
+                    return;
+                }
+
+                Terrain::Config NewTerrainConfig {
+                    .name = TypedAttachment->name,
+                    .ResourceName = TypedAttachment->ResourceName
+                };
+                Terrain NewTerrain {};
+                if (!NewTerrain.Create(NewTerrainConfig)) {
+                    MWARN("Не удалось загрузить ландшафт.");
+                    return;
+                }
+
+                if (!NewTerrain.Initialize()) {
+                    MERROR("Не удалось инициализировать ландшафт.");
+                    return;
+                } else {
+                    // Найти свободный слот для статического ландшафта и занять его либо добавить новый.
+                    u32 index = INVALID::ID;
+                    u32 count = terrains.Length();
+                    for (u32 i = 0; i < count; ++i) {
+                        if (terrains[i].state == ResourceState::Undefined) {
+                            // Слот найден — использовать его.
+                            index = i;
+                            terrains[i] = NewTerrain;
+                            TerrainAttachments[i].ResourceHandle = Handle(index);
+                            TerrainAttachments[i].HierarchyNodeHandle = NodeHandle;
+                            TerrainAttachments[i].AttachmentType = SceneNodeAttachmentType::Terrain;
+                            TerrainAttachmentIndices[i] = index;
+                            // В режиме редактирования сохранить метаданные.
+                            if (!IsReadonly) {
+                                TerrainMetadata[i].ResourceName = TypedAttachment->ResourceName;
+                                TerrainMetadata[i].name = TypedAttachment->name;
+                            }
+                            break;
+                        }
+                    }
+                    if (index == INVALID::ID) {
+                        terrains.PushBack(NewTerrain);
+                        index = count;
+                        TerrainAttachmentIndices.PushBack(index);
+                        SceneAttachment& TerrainAttachment = TerrainAttachments.Acquire();
+                        TerrainAttachment.ResourceHandle = Handle(index);
+                        TerrainAttachment.HierarchyNodeHandle = NodeHandle;
+                        TerrainAttachment.AttachmentType = SceneNodeAttachmentType::Terrain;
+                        // В режиме редактирования сохранить метаданные.
+                        if (!IsReadonly) {
+                            SceneTerrainMetadata& NewTerrainMetadata  = TerrainMetadata.Acquire();
+                            NewTerrainMetadata.ResourceName = TypedAttachment->ResourceName;
+                            NewTerrainMetadata.name = TypedAttachment->name;
+                        }
+                    }
+                }
+            } break;
+            case SceneNodeAttachmentType::Skybox: {
+                auto TypedAttachment = (SceneNodeAttachmentSkybox*)AttachmentConfig.AttachmentData;
+
+                // Создайте конфигурацию скайбокса и используйте её для создания самого скайбокса.
+                Skybox::Config sbConfig {
+                    .CubemapName = TypedAttachment->CubemapName
+                };
+                Skybox skybox;
+                if (!skybox.Create(sbConfig)) {
+                    MWARN("Не удалось создать скайбокс.");
+                }
+
+                // Инициализируйте скайбокс.
+                if (!skybox.Initialize()) {
+                    MERROR("Не удалось инициализировать скайбокс. Подробности см. в логах.");
+                } else {
+                    // Найдите свободный слот для скайбокса и займите его, либо добавьте новый.
+                    u32 index = INVALID::ID;
+                    u32 SkyboxCount = skyboxes.Length();
+                    for (u32 i = 0; i < SkyboxCount; ++i) {
+                        if (skyboxes[i].state == ResourceState::Undefined) {
+                            // Нашли свободное место — используйте его.
+                            index = i;
+                            skyboxes[i] = skybox;
+                            SkyboxAttachments[i].ResourceHandle = Handle(index);
+                            SkyboxAttachments[i].HierarchyNodeHandle = NodeHandle;
+                            SkyboxAttachments[i].AttachmentType = SceneNodeAttachmentType::Skybox;
+                            SkyboxAttachmentIndices[i] = index;
+                            // В режиме «редактирования» сохраняйте метаданные.
+                            if (!IsReadonly) {
+                                SkyboxMetadata[i].CubemapName = TypedAttachment->CubemapName;
+                            }
+                            break;
+                        }
+                    }
+                    if (index == INVALID::ID) {
+                        skyboxes.PushBack(skybox);
+                        index = SkyboxCount;
+                        SkyboxAttachmentIndices.PushBack(index);
+                        SceneAttachment& SkyboxAttachment = SkyboxAttachments.Acquire();
+                        SkyboxAttachment.ResourceHandle = Handle(index);
+                        SkyboxAttachment.HierarchyNodeHandle = NodeHandle;
+                        SkyboxAttachment.AttachmentType = SceneNodeAttachmentType::Skybox;
+                        // Для режима «редактирование» сохраняйте метаданные.
+                        if (!IsReadonly) {
+                            SceneSkyboxMetadata& NewSkyboxMetadata = SkyboxMetadata.Acquire();
+                            NewSkyboxMetadata.CubemapName = TypedAttachment->CubemapName;
+                        }
+                    }
+                }
+            } break; 
+            case SceneNodeAttachmentType::Directional_Light: {
+                auto TypedAttachment = (SceneNodeAttachmentDirectionalLight*)AttachmentConfig.AttachmentData;
+
+                // Добавьте отладочные данные и инициализируйте их.
+                auto debug = new SceneDebugData();
+                DirectionalLight NewDirLight {
+                    // ЗАДАЧА: name?
+                    // .name = TypedAttachment.name
+                    .data = {
+                        .colour             = TypedAttachment->colour,
+                        .direction          = TypedAttachment->direction,
+                        .ShadowDistance     = TypedAttachment->ShadowDistance,
+                        .ShadowFadeDistance = TypedAttachment->ShadowFadeDistance,
+                        .ShadowSplitMult    = TypedAttachment->ShadowSplitMult
+                    },
+                    .DebugData = debug
+                };
+
+                // Сгенерируйте точки линии на основе направления света.
+                // Первая точка всегда будет находиться в начале координат сцены.
+                FVec3 point_0 = FVec3(); 
+                FVec3 point_1 = Normalize(FVec3(NewDirLight.data.direction)) * -1.F;
+
+                if (!debug->line.Create(point_0, point_1, Handle())) {
+                    MERROR("Не удалось создать отладочную линию для направленного источника света.");
+                }
+                if (!debug->line.Initialize()) {
+                    MERROR("Не удалось создать отладочную линию для направленного источника света.");
+                } else {
+                    // Найдите свободный слот для скайбокса и займите его, либо добавьте новый.
+                    u32 index = INVALID::ID;
+                    u32 DirectionalLightCount = DirLights.Length();
+                    for (u32 i = 0; i < DirectionalLightCount; ++i) {
+                        if (DirLights[i].generation == INVALID::ID) {
+                            // Найдено свободное место — используйте его.
+                            index = i;
+                            DirLights[i] = NewDirLight;
+                            DirectionalLightAttachments[i].ResourceHandle = Handle(index);
+                            DirectionalLightAttachments[i].HierarchyNodeHandle = NodeHandle;
+                            DirectionalLightAttachments[i].AttachmentType = SceneNodeAttachmentType::Directional_Light;
+                            DirectionalLightAttachmentIndices[i] = index;
+                            break;
+                        }
+                    }
+                    if (index == INVALID::ID) {
+                        DirLights.PushBack(NewDirLight);
+                        index = DirectionalLightCount;
+                        DirectionalLightAttachmentIndices.PushBack(index);
+                        SceneAttachment& DirectionalLightAttachment = DirectionalLightAttachments.Acquire();
+                        DirectionalLightAttachment.ResourceHandle = Handle(index);
+                        DirectionalLightAttachment.HierarchyNodeHandle = NodeHandle;
+                        DirectionalLightAttachment.AttachmentType = SceneNodeAttachmentType::Directional_Light;
+                    }
+                }
+            } break;
+            case SceneNodeAttachmentType::Point_Light: {
+                auto TypedAttachment = (SceneNodeAttachmentPointLight*)AttachmentConfig.AttachmentData;
+
+                // Добавьте отладочные данные и инициализируйте их.
+                auto debug = new SceneDebugData();
+                PointLight NewLight {
+                    // ЗАДАЧА: name?
+                    // NewLight.name = TypedAttachment->name,
+                    .data = {
+                        .colour = TypedAttachment->colour,
+                        // Задайте базовую позицию (а не мировую); мировая позиция будет вычислена при обновлении.
+                        .position = TypedAttachment->position,
+                        .ConstantF = TypedAttachment->ConstantF,
+                        .linear = TypedAttachment->linear,
+                        .quadratic = TypedAttachment->quadratic
+                    },
+                    .DebugData = debug
+                };
+
+                debug->box = DebugBox3D(0.2F);
+                XformSys->SetPosition(debug->box.xform, NewLight.data.position);
+
+                if (!debug->box.Initialize()) {
+                    MERROR("Не удалось создать отладочный бокс для точечного источника света.");
+                } else {
+                    // Найти свободный слот для скайбокса и занять его либо добавить новый.
+                    u32 index = INVALID::ID;
+                    u32 PointLightCount = PointLights.Length();
+                    for (u32 i = 0; i < PointLightCount; ++i) {
+                        if (PointLights[i].generation == INVALID::ID) {
+                            // Слот найден, используем его.
+                            index = i;
+                            PointLights[i] = NewLight;
+                            PointLightAtachments[i].ResourceHandle = Handle(index);
+                            PointLightAtachments[i].HierarchyNodeHandle = NodeHandle;
+                            PointLightAtachments[i].AttachmentType = SceneNodeAttachmentType::Point_Light;
+                            PointLightAttachmentIndices[i] = index;
+                            break;
+                        }
+                    }
+                    if (index == INVALID::ID) {
+                        PointLights.PushBack(NewLight);
+                        index = PointLightCount;
+                        PointLightAttachmentIndices.PushBack(index);
+                        SceneAttachment& PointLightAttachment = PointLightAtachments.Acquire();
+                        PointLightAttachment.ResourceHandle = Handle(index);
+                        PointLightAttachment.HierarchyNodeHandle = NodeHandle;
+                        PointLightAttachment.AttachmentType = SceneNodeAttachmentType::Point_Light;
+                    }
+                }
+            } break;
+            }
+        }
+    }
+
+    // Обрабатывать детей.
+    if (NodeConfig.children) {
+        u32 ChildCount = NodeConfig.children.Length();
+        for (u32 i = 0; i < ChildCount; ++i) {
+            NodeInitialize(NodeHandle, NodeConfig.children[i]);
+        }
+    }
+}
+
 bool Scene::Initialize()
 {
     // Конфигурация процесса и иерархия настройки.
     if (config) {
-        if (config->name) {
-            name = (MString&&)config->name;
-        }
-        if (config->description) {
-            description = (MString&&)config->description;
-        }
+        if (config->name) { name = (MString&&)config->name; }
+        if (config->description) { description = (MString&&)config->description; }
 
-        // Скайбокс можно настроить только если указаны имя и имя кубической карты. В противном случае его нет.
-        if (config->SkyboxConfig.name && config->SkyboxConfig.CubemapName) {
-            Skybox::Config SbConfig{(MString&&)config->SkyboxConfig.CubemapName};
-            skybox = new Skybox();
-            if (!skybox->Create(SbConfig)) {
-                MWARN("Не удалось создать скайбокс.");
-                delete skybox;
-                skybox = nullptr;
-            }
-        }
-
-        // Если имя не назначено, предполагается отсутствие направленного света.
-        if (config->DirectionalLightConfig.name) {
-            DirectionalLightSimpleSceneConfig& conf = config->DirectionalLightConfig;
-            DirLight = new DirectionalLight();
-            DirLight->name = (MString&&)conf.name;
-            DirectionalLight::Data& data = DirLight->data;
-            data.colour             = conf.colour;
-            data.direction          = conf.direction;
-            data.ShadowDistance     = conf.ShadowDistance;
-            data.ShadowFadeDistance = conf.ShadowFadeDistance;
-            data.ShadowSplitMult    = conf.ShadowSplitMult;
-
-            // Добавьте отладочные данные и инициализируйте их.
-            auto debug = new SimpleSceneDebugData();
-            DirLight->DebugData = debug;
-
-            // Создайте точки линии на основе направления света.
-            // Первая точка всегда будет в начале координат сцены.
-            FVec3 Point0{};
-            FVec3 Point1 = FVec3(DirLight->data.direction).Normalize() * -1.F;
-
-            if (!debug->line.Create(Point0, Point1)) {
-                MERROR("Не удалось создать отладочную линию для направленного света.");
-            }
-        }
-
-        // Точечные источники света.
-        const u32 PointLightCount = config->PointLights.Length();
-        PointLights.Resize(PointLightCount);
-        for (u32 i = 0; i < PointLightCount; ++i) {
-            // PointLight NewLight = {0};
-            PointLights[i].name = (MString&&)config->PointLights[i].name;
-            PointLights[i].data.colour = config->PointLights[i].colour;
-            PointLights[i].data.ConstantF = config->PointLights[i].ConstantF;
-            PointLights[i].data.linear = config->PointLights[i].linear;
-            PointLights[i].data.position = config->PointLights[i].position;
-            PointLights[i].data.quadratic = config->PointLights[i].quadratic;
-
-            // Добавьте отладочные данные и инициализируйте их.
-            auto debug = new SimpleSceneDebugData();
-            PointLights[i].DebugData = debug;
-            
-            if (!(debug->box = DebugBox3D(0.2F, nullptr))) {
-                MERROR("Не удалось создать отладочное поле для направленного света.");
-            } else {
-                debug->box.xform.SetPosition(PointLights[i].data.position);
-            }
-        }
-
-        // Meshes
-        const u32 MeshConfigCount = config->meshes.Length();
-        for (u32 i = 0; i < MeshConfigCount; ++i) {
-            Mesh* NewMesh = meshes.PushBack();
-            MeshConfig& MeshConfig = config->meshes[i];
-            if (!MeshConfig.name || !MeshConfig.ResourceName) {
-                MWARN("Неверная конфигурация сетки, требуется имя и имя ресурса.");
-                continue;
-            }
-
-            if (!NewMesh->Create(MeshConfig)) {
-                MERROR("Не удалось создать новую сетку в простой сцене.");
-                continue;
-            }
-        }
-
-        // Ландшафты
-        u32 TerrainConfigCount = config->terrains.Length();
-        for (u32 i = 0; i < TerrainConfigCount; ++i) {
-            TerrainSimpleSceneConfig& tConfig = config->terrains[i];
-            if (!tConfig.name ||
-                !tConfig.ResourceName) {
-                MWARN("Неверная конфигурация ландшафта, требуется имя и имя ресурса.");
-                continue;
-            }
-            // Terrain::Config NewTerrainConfig = {0};
-            // NewTerrainConfig.name = tConfig.name;
-            // // ЗАДАЧА: Скопировать имя ресурса, загрузить из ресурса.
-            // NewTerrainConfig.TileCountX = 100;
-            // NewTerrainConfig.TileCountЯ = 100;
-            // NewTerrainConfig.TileScaleX = 1.F;
-            // NewTerrainConfig.TileScaleЯ = 1.F;
-            // NewTerrainConfig.MaterialCount = 0;
-            // NewTerrainConfig.MaterialNames = 0;
-            TerrainResource terrainResource;
-            if (!ResourceSystem::Load(tConfig.ResourceName.c_str(), nullptr, terrainResource)) {
-                MWARN("Не удалось загрузить ресурс ландшафта.");
-                continue;
-            }
-
-            Terrain::Config& ParsedConfig = terrainResource.data;
-            ParsedConfig.xform = tConfig.xform;
-
-            Terrain* NewTerrain = terrains.PushBack();
-            // ЗАДАЧА: Мы действительно хотим это копировать?
-            if (!NewTerrain->Create(ParsedConfig)) {
-                MWARN("Не удалось загрузить ландшафт.");
-                continue;
-            }
-
-            // ResourceSystem::Unload(terrainResource);
+        if (config->nodes) {
+            u32 NodeCount = config->nodes.Length();
+            // Некорректный дескриптор означает отсутствие родительского элемента, что верно для корневых узлов.
+            Handle InvalidHandle;
+            for (u32 i = 0; i < NodeCount; i++) NodeInitialize(InvalidHandle, config->nodes[i]);
         }
     }
-
-    if (!grid.Initialize()) {
-        return false;
-    }
-
-    // Обработать линии отладки направленного света
-    if (DirLight && DirLight->DebugData) {
-        auto debug = (SimpleSceneDebugData*)DirLight->DebugData;
-        if (!debug->line.Initialize()) {
-            MERROR("не удалось инициализировать отладочный блок.");
-            delete debug;
-            DirLight->DebugData = nullptr;
-            return false;
-        }
-    }
-
-    // Обработать отладочные блоки точечного света
-    const u32 PointLightCount = PointLights.Length();
-    for (u32 i = 0; i < PointLightCount; ++i) {
-        if (PointLights[i].DebugData) {
-            auto debug = (SimpleSceneDebugData*)PointLights[i].DebugData;
-            if (!debug->box.Initialize()) {
-                MERROR("не удалось инициализировать отладочный блок.");
-                delete debug;
-                PointLights[i].DebugData = nullptr;
-                return false;
-            }
-        }
-    }
-
-    // Теперь обрабатывайте иерархию.
-    // ПРИМЕЧАНИЕ: в настоящее время поддерживается только иерархия сеток.
-    const u32 MeshCount = meshes.Length();
-    for (u32 i = 0; i < MeshCount; ++i) {
-        if (meshes[i].ParentName) {
-            auto parent = GetMesh(meshes[i].ParentName);
-            if (!parent) {
-                MWARN("Сетка '%s' настроена на наличие родителя с именем '%s', но родителя не существует.", meshes[i].name.c_str(), meshes[i].ParentName.c_str());
-                continue;
-            }
-
-            meshes[i].transform.SetParent(&parent->transform);
-        }
-    }
-
-    if (skybox) {
-        if (!skybox->Initialize()) {
-            MERROR("Skybox не удалось инициализировать.");
-            skybox = nullptr;
-            // return false;
-        }
-    }
-
-    // for (u32 i = 0; i < MeshCount; ++i) {
-    //     if (!meshes[i].Initialize()) {
-    //         MERROR("Сетку не удалось инициализировать.");
-    //         // return false;
-    //     }
-    // }
-
-    const u32 TerrainCount = terrains.Length();
-    for (u32 i = 0; i < TerrainCount; ++i) {
-        if (!terrains[i].Initialize()) {
-            MERROR("Не удалось инициализировать ландшафт.");
-            // return false;
-        }
-    }
-
     // Обновите состояние, чтобы показать, что сцена инициализирована.
-    state = State::Initialized;
+    state = ResourceState::Initialized;
 
     return true;
 }
@@ -283,13 +453,13 @@ bool Scene::Initialize()
 bool Scene::Load()
 {
     // Обновите состояние, чтобы показать, что сцена в данный момент загружается.
-    state = State::Loading;
+    state = ResourceState::Loading;
 
-    if (skybox) {
-        if (skybox->InstanceID == INVALID::ID) {
-            if (!skybox->Load()) {
+    if (skyboxes) {
+        if (skyboxes->InstanceID == INVALID::ID) {
+            if (!skyboxes->Load()) {
                 MERROR("Не удалось загрузить Skybox.");
-                skybox = nullptr;
+                skyboxes = nullptr;
                 return false;
             }
         }
@@ -322,10 +492,10 @@ bool Scene::Load()
             MWARN("Не удалось добавить направленный свет в систему освещения.");
         } else {
             if (DirLight->DebugData) {
-                auto debug = (SimpleSceneDebugData*)DirLight->DebugData;
+                auto debug = (SceneDebugData*)DirLight->DebugData;
                 if (!debug->line.Load()) {
                     MERROR("Не удалозь загрузить отладочные линии.");
-                    MemorySystem::Free(DirLight->DebugData, sizeof(SimpleSceneDebugData), Memory::Resource);
+                    MemorySystem::Free(DirLight->DebugData, sizeof(SceneDebugData), Memory::Resource);
                     DirLight->DebugData = nullptr;
                 }
             }
@@ -338,10 +508,10 @@ bool Scene::Load()
             MWARN("Не удалось добавить точечный источник света в систему освещения.");
         } else {
             // Загрузите отладочные данные, если они были настроены.
-            auto debug = (SimpleSceneDebugData*)PointLights[i].DebugData;
+            auto debug = (SceneDebugData*)PointLights[i].DebugData;
             if (!debug->box.Load()) {
                 MERROR("Не удалось загрузить отладочное поле.");
-                MemorySystem::Free(PointLights[i].DebugData, sizeof(SimpleSceneDebugData), Memory::Resource);
+                MemorySystem::Free(PointLights[i].DebugData, sizeof(SceneDebugData), Memory::Resource);
                 PointLights[i].DebugData = 0;
             }
         }
@@ -376,7 +546,7 @@ bool Scene::Update(const FrameData &rFrameData)
     if (state >= State::Loaded) {
         // ЗАДАЧА: Обновите направленный свет, если он изменился.
         if (DirLight && DirLight->DebugData) {
-            auto debug = (SimpleSceneDebugData*)DirLight->DebugData;
+            auto debug = (SceneDebugData*)DirLight->DebugData;
             if (debug->line.geometry.generation != INVALID::U16ID) {
                 // Обновите цвет. ПРИМЕЧАНИЕ: выполнение этого в каждом кадре может быть затратным, если нам придется постоянно перезагружать геометрию.
                 // ЗАДАЧА: Возможно, есть другой способ сделать это, например, шейдер, который использует униформу для цвета?
@@ -391,7 +561,7 @@ bool Scene::Update(const FrameData &rFrameData)
             auto& pLight = PointLights[i];
 
             if (pLight.DebugData) {
-                auto debug = (SimpleSceneDebugData*)pLight.DebugData;
+                auto debug = (SceneDebugData*)pLight.DebugData;
                 if (debug->box.geometry.generation != INVALID::U16ID) {
             
                     // Обновите преобразование.
@@ -413,7 +583,7 @@ bool Scene::Update(const FrameData &rFrameData)
                 continue;
             }
             if (!mesh.DebugData) {
-                SimpleSceneDebugData* debug = new SimpleSceneDebugData();
+                SceneDebugData* debug = new SceneDebugData();
                 mesh.DebugData = debug;
 
                 if (!(debug->box = DebugBox3D(0.2F, nullptr))) {
@@ -423,14 +593,14 @@ bool Scene::Update(const FrameData &rFrameData)
 
                     if (!debug->box.Initialize()) {
                         MERROR("Не удалось инициализировать отладочный блок.");
-                        MemorySystem::Free(mesh.DebugData, sizeof(SimpleSceneDebugData), Memory::Resource);
+                        MemorySystem::Free(mesh.DebugData, sizeof(SceneDebugData), Memory::Resource);
                         mesh.DebugData = nullptr;
                         continue;
                     }
 
                     if (!debug->box.Load()) {
                         MERROR("Не удалось загрузить отладочный блок.");
-                        MemorySystem::Free(mesh.DebugData, sizeof(SimpleSceneDebugData), Memory::Resource);
+                        MemorySystem::Free(mesh.DebugData, sizeof(SceneDebugData), Memory::Resource);
                         mesh.DebugData = nullptr;
                     }
 
@@ -449,7 +619,7 @@ void Scene::RenderFramePrepare(const FrameData &rFrameData)
 {
     if (state >= State::Loaded) {
         if (DirLight && DirLight->DebugData) {
-            auto debug = (SimpleSceneDebugData*)DirLight->DebugData;
+            auto debug = (SceneDebugData*)DirLight->DebugData;
             debug->line.RenderFramePrepare(rFrameData);
         }
 
@@ -457,7 +627,7 @@ void Scene::RenderFramePrepare(const FrameData &rFrameData)
         u32 PointLightCount = PointLights.Length();
         for (u32 i = 0; i < PointLightCount; ++i) {
             if (PointLights[i].DebugData) {
-                auto debug = (SimpleSceneDebugData*)PointLights[i].DebugData;
+                auto debug = (SceneDebugData*)PointLights[i].DebugData;
                 debug->box.RenderFramePrepare(rFrameData);
             }
         }
@@ -470,7 +640,7 @@ void Scene::RenderFramePrepare(const FrameData &rFrameData)
                 continue;
             }
             if (mesh.DebugData) {
-                auto debug = (SimpleSceneDebugData*)mesh.DebugData;
+                auto debug = (SceneDebugData*)mesh.DebugData;
                 debug->box.RenderFramePrepare(rFrameData);
             }
         }
@@ -534,7 +704,7 @@ bool Scene::AddDirectionalLight(const char* name, DirectionalLight &light)
         lightSys->RemoveDirectional(DirLight);
 
         if (DirLight->DebugData) {
-            auto debug = (SimpleSceneDebugData*)DirLight->DebugData;
+            auto debug = (SceneDebugData*)DirLight->DebugData;
 
             debug->line.Unload();
             debug->line.Destroy();
@@ -556,7 +726,7 @@ bool Scene::AddDirectionalLight(const char* name, DirectionalLight &light)
         }
 
         // Добавьте линии, указывающие направление света.
-        auto debug = (SimpleSceneDebugData*)DirLight->DebugData;
+        auto debug = (SceneDebugData*)DirLight->DebugData;
 
         // Создайте точки линии на основе направления света.
         // Первая точка всегда будет в начале координат сцены.
@@ -569,7 +739,7 @@ bool Scene::AddDirectionalLight(const char* name, DirectionalLight &light)
             if (state > State::Initialized) {
                 if (!debug->line.Initialize()) {
                     MERROR("Не удалось инициализировать линию отладки.");
-                    MemorySystem::Free(light.DebugData, sizeof(SimpleSceneDebugData), Memory::Resource);
+                    MemorySystem::Free(light.DebugData, sizeof(SceneDebugData), Memory::Resource);
                     light.DebugData = nullptr;
                     return false;
                 }
@@ -578,7 +748,7 @@ bool Scene::AddDirectionalLight(const char* name, DirectionalLight &light)
             if (state >=  State::Loaded) {
                 if (!debug->line.Load()) {
                     MERROR("Неудалось загрузить отладочную линию.");
-                    MemorySystem::Free(light.DebugData, sizeof(SimpleSceneDebugData), Memory::Resource);
+                    MemorySystem::Free(light.DebugData, sizeof(SceneDebugData), Memory::Resource);
                     light.DebugData = nullptr;
                 }
             }
@@ -597,8 +767,8 @@ bool Scene::AddPointLight(const char* name, PointLight &light)
         return false;
     }
 
-    light.DebugData = MemorySystem::Allocate(sizeof(SimpleSceneDebugData), Memory::Resource, true);
-    auto debug = (SimpleSceneDebugData*)light.DebugData;
+    light.DebugData = MemorySystem::Allocate(sizeof(SceneDebugData), Memory::Resource, true);
+    auto debug = (SceneDebugData*)light.DebugData;
 
     if (!(debug->box = DebugBox3D(0.2F, nullptr))) {
         MERROR("Не удалось создать отладочное поле для направленного света.");
@@ -608,7 +778,7 @@ bool Scene::AddPointLight(const char* name, PointLight &light)
         if (state > State::Initialized) {
             if (!debug->box.Initialize()) {
                 MERROR("не удалось инициализировать отладочное поле.");
-                MemorySystem::Free(light.DebugData, sizeof(SimpleSceneDebugData), Memory::Resource);
+                MemorySystem::Free(light.DebugData, sizeof(SceneDebugData), Memory::Resource);
                 light.DebugData = nullptr;
                 return false;
             }
@@ -617,7 +787,7 @@ bool Scene::AddPointLight(const char* name, PointLight &light)
         if (state >= State::Loaded) {
             if (!debug->box.Load()) {
                 MERROR("не удалось загрузить отладочное поле.");
-                MemorySystem::Free(light.DebugData, sizeof(SimpleSceneDebugData), Memory::Resource);
+                MemorySystem::Free(light.DebugData, sizeof(SceneDebugData), Memory::Resource);
                 light.DebugData = nullptr;
             }
         }
@@ -784,12 +954,12 @@ bool Scene::RemoveDirectionalLight()
     } else {
         // Выгрузите отладку направленного света, если она существует.
         if (DirLight->DebugData) {
-            auto debug = reinterpret_cast<SimpleSceneDebugData*>(DirLight->DebugData);
+            auto debug = reinterpret_cast<SceneDebugData*>(DirLight->DebugData);
 
             debug->line.Unload();
             debug->line.Destroy();
 
-            MemorySystem::Free(DirLight->DebugData, sizeof(SimpleSceneDebugData), Memory::Resource);
+            MemorySystem::Free(DirLight->DebugData, sizeof(SceneDebugData), Memory::Resource);
             DirLight->DebugData = nullptr;
         }
     }
@@ -815,10 +985,10 @@ bool Scene::RemovePointLight(const MString& name, PointLight& light)
             } else {
                 // Уничтожьте отладочные данные, если они существуют.
                 if (PointLights[i].DebugData) {
-                    auto debug = reinterpret_cast<SimpleSceneDebugData*>(PointLights[i].DebugData);
+                    auto debug = reinterpret_cast<SceneDebugData*>(PointLights[i].DebugData);
                     debug->box.Unload();
                     debug->box.Destroy();
-                    MemorySystem::Free(PointLights[i].DebugData, sizeof(SimpleSceneDebugData), Memory::Resource);
+                    MemorySystem::Free(PointLights[i].DebugData, sizeof(SceneDebugData), Memory::Resource);
                     PointLights[i].DebugData = nullptr;
                 }
             }
@@ -844,12 +1014,12 @@ bool Scene::RemoveMesh(const char* name)
         if (meshes[i].name == name) {
             // Выгрузите все отладочные данные.
             if (meshes[i].DebugData) {
-                auto debug = reinterpret_cast<SimpleSceneDebugData*>(meshes[i].DebugData);
+                auto debug = reinterpret_cast<SceneDebugData*>(meshes[i].DebugData);
             
                 debug->box.Unload();
                 debug->box.Destroy();
             
-                MemorySystem::Free(meshes[i].DebugData, sizeof(SimpleSceneDebugData), Memory::Resource);
+                MemorySystem::Free(meshes[i].DebugData, sizeof(SceneDebugData), Memory::Resource);
                 meshes[i].DebugData = nullptr;
             }
 
@@ -977,7 +1147,7 @@ bool Scene::DebugRenderDataQuery(/*u32 &DataCount, */DArray<GeometryRenderData> 
     #pragma region Направленный свет.
     {
         if (DirLight && DirLight->DebugData) {
-            auto debug = (SimpleSceneDebugData*)DirLight->DebugData;
+            auto debug = (SceneDebugData*)DirLight->DebugData;
 
             // Линия отладки 3D
             GeometryRenderData* dg = (*DebugGeometries).PushBack();
@@ -993,7 +1163,7 @@ bool Scene::DebugRenderDataQuery(/*u32 &DataCount, */DArray<GeometryRenderData> 
         for (u32 i = 0; i < PointLightCount; ++i) {
             PointLight& PointLight = PointLights[i]; 
             if (PointLight.DebugData) {
-                auto debug = (SimpleSceneDebugData*)PointLight.DebugData;
+                auto debug = (SceneDebugData*)PointLight.DebugData;
 
                 // Поле отладки 3D
                 GeometryRenderData* dg = (*DebugGeometries).PushBack();
@@ -1010,7 +1180,7 @@ bool Scene::DebugRenderDataQuery(/*u32 &DataCount, */DArray<GeometryRenderData> 
         for (u32 i = 0; i < MeshCount; ++i) {
             Mesh& mesh = meshes[i];
             if (mesh.DebugData) {
-                auto debug = (SimpleSceneDebugData*)mesh.DebugData;
+                auto debug = (SceneDebugData*)mesh.DebugData;
 
                 // Поле отладки 3D
                 GeometryRenderData* dg = (*DebugGeometries).PushBack();
@@ -1326,12 +1496,12 @@ bool Scene::TerrainRenderDataQueryFromLine(FVec3 direction, FVec3 center, f32 ra
 
 void Scene::ActualUnload()
 {
-    if (skybox) {
-        if (!skybox->Unload()) {
+    if (skyboxes) {
+        if (!skyboxes->Unload()) {
             MERROR("Не удалось выгрузить скайбокс");
         }
-        skybox->Destroy();
-        skybox = nullptr;
+        skyboxes->Destroy();
+        skyboxes = nullptr;
     }
 
     const u32 MeshCount = meshes.Length();
@@ -1339,12 +1509,12 @@ void Scene::ActualUnload()
         if (meshes[i].generation != INVALID::U8ID) {
             // Выгрузите все отладочные данные.
             if (meshes[i].DebugData) {
-                auto debug = (SimpleSceneDebugData*)meshes[i].DebugData;
+                auto debug = (SceneDebugData*)meshes[i].DebugData;
 
                 debug->box.Unload();
                 debug->box.Destroy();
 
-                MemorySystem::Free(meshes[i].DebugData, sizeof(SimpleSceneDebugData), Memory::Resource);
+                MemorySystem::Free(meshes[i].DebugData, sizeof(SceneDebugData), Memory::Resource);
                 meshes[i].DebugData = nullptr;
             }
 
@@ -1373,11 +1543,11 @@ void Scene::ActualUnload()
         }
 
         if (DirLight && DirLight->DebugData) {
-            auto debug = reinterpret_cast<SimpleSceneDebugData*>(DirLight->DebugData);
+            auto debug = reinterpret_cast<SceneDebugData*>(DirLight->DebugData);
             // Выгрузить данные о направленной световой линии.
             debug->line.Unload();
             debug->line.Destroy();
-            MemorySystem::Free(DirLight->DebugData, sizeof(SimpleSceneDebugData), Memory::Resource);
+            MemorySystem::Free(DirLight->DebugData, sizeof(SceneDebugData), Memory::Resource);
             DirLight->DebugData = nullptr;
         }
     }
@@ -1393,10 +1563,10 @@ void Scene::ActualUnload()
 
         // Уничтожьте отладочные данные, если они существуют.
         if (PointLights[i].DebugData) {
-            auto debug = reinterpret_cast<SimpleSceneDebugData*>(PointLights[i].DebugData);
+            auto debug = reinterpret_cast<SceneDebugData*>(PointLights[i].DebugData);
             debug->box.Unload();
             debug->box.Destroy();
-            MemorySystem::Free(PointLights[i].DebugData, sizeof(SimpleSceneDebugData), Memory::Resource);
+            MemorySystem::Free(PointLights[i].DebugData, sizeof(SceneDebugData), Memory::Resource);
             PointLights[i].DebugData = nullptr;
         }
     }
@@ -1406,7 +1576,7 @@ void Scene::ActualUnload()
 
     // Также уничтожьте сцену.
     DirLight = nullptr;
-    skybox = nullptr;
+    skyboxes = nullptr;
 
     if (pLightCount > 0) {
         PointLights.Destroy();

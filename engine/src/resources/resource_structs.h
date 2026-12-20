@@ -510,9 +510,9 @@ struct SceneNodeAttachmentSkybox {
 struct SceneNodeAttachmentDirectionalLight {
     FVec4 colour;
     FVec4 direction;
-    f32 shadow_distance;
-    f32 shadow_fade_distance;
-    f32 shadow_split_mult;
+    f32 ShadowDistance;
+    f32 ShadowFadeDistance;
+    f32 ShadowSplitMult;
 };
 
 struct SceneNodeAttachmentPointLight {

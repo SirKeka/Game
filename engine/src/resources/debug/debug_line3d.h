@@ -1,7 +1,7 @@
 #pragma once
 
 #include "core/identifier.h"
-#include "math/transform.h"
+#include "core/handle.h"
 
 struct MAPI DebugLine3D {
     Identifier id;
@@ -9,7 +9,8 @@ struct MAPI DebugLine3D {
     FVec3 Point0;
     FVec3 Point1;
     FVec4 colour;
-    Transform xform;
+    Handle xform;
+    Handle XformParent;
     bool IsDirty;
     
     u32 VertexCount;
@@ -18,7 +19,7 @@ struct MAPI DebugLine3D {
     Geometry geometry;
 
     constexpr DebugLine3D() = default;
-    DebugLine3D(FVec3 Point0, FVec3 Point1, Transform *parent = nullptr);
+    DebugLine3D(const FVec3& Point0, const FVec3& Point1, Handle parent = Handle());
     // ~DebugLine3D();
 
     operator bool() {
@@ -28,16 +29,16 @@ struct MAPI DebugLine3D {
         return true;
     }
 
-    bool Create(FVec3 Point0, FVec3 Point1, Transform *parent = nullptr);
+    bool Create(const FVec3& Point0, const FVec3& Point1, Handle parent = Handle());
     void Destroy();
-    void SetParent(Transform *parent);
-    void SetColour(FVec4 colour);
-    void SetPoints(FVec3 Point0, FVec3 Point1);
+    void SetParent(Handle parent) { XformParent = parent; }
+    void SetColour(const FVec4& colour);
+    void SetPoints(const FVec3& Point0, const FVec3& Point1);
     bool Initialize();
     bool Load();
     void RenderFramePrepare(const struct FrameData& rFrameData);
     bool Unload();
-    bool Update();
+    bool Update() { return true; }
 
     // void* operator new(u64 size);
     // void operator delete(void* ptr, u64 size);

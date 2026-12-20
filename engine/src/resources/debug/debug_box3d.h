@@ -1,6 +1,6 @@
 #pragma once
 
-#include "math/transform.h"
+#include "core/handle.h"
 #include "math/vertex.h"
 #include "core/identifier.h"
 
@@ -9,7 +9,8 @@ struct MAPI DebugBox3D {
     MString name;
     FVec3 size;
     FVec4 colour;
-    Transform xform;
+    Handle xform;
+    Handle ParentXform;
     bool IsDirty;
 
     u32 VertexCount;
@@ -18,26 +19,18 @@ struct MAPI DebugBox3D {
     Geometry geometry;
 
     constexpr DebugBox3D() = default;
-    DebugBox3D(FVec3 size, Transform* parent = nullptr)
+    DebugBox3D(FVec3 size, Handle parent = Handle())
     : id(), name(), size(size),
     colour(FVec4::One()), // Белый цвет по умолчанию
-    xform(), IsDirty(true), VertexCount(), vertices(nullptr), geometry()
-    {
-        if (parent) {
-            xform.SetParent(parent);
-        }
-    }
+    xform(), ParentXform(parent), IsDirty(true), VertexCount(), vertices(nullptr), geometry() {}
     // ~DebugBox3D();
-    void Destroy();
+    void Destroy() { id = INVALID::ID; }
 
-    explicit operator bool() const {
-        if (id == INVALID::ID) { return false; }
-        return true;
-    }
+    explicit operator bool() const { return id != INVALID::ID; }
 
-    void SetColour(FVec4 colour);
+    void SetColour(const FVec4& colour);
     void SetExtents(const Extents3D& extents);
-    void SetParent(Transform* parent);
+    void SetParent(Handle parent) { ParentXform = parent; }
     void SetPoints(FVec4* points);
     void RenderFramePrepare(const struct FrameData& rFrameData);
 
@@ -45,7 +38,7 @@ struct MAPI DebugBox3D {
     bool Load();
     bool Unload();
 
-    bool Update();
+    bool Update() { return true; }
 private:
     void RecalculateExtents(const Extents3D& extents);
     void UpdateVertColour();

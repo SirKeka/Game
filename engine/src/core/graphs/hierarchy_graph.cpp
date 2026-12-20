@@ -4,7 +4,7 @@
 #include "math/matrix4d.h"
 #include "systems/xform_system.h"
 
-void HierarchyQraph::Destroy()
+void HierarchyGraph::Destroy()
 {
     if (NodeHandles) {
         DestroyArray(NodeHandles, sizeof(Handle) * NodesAllocated);
@@ -36,7 +36,7 @@ void HierarchyQraph::Destroy()
     DestroyViewTree(view);
 }
 
-void HierarchyQraph::UpdateTreeViewNode(u32 NodeIndex)
+void HierarchyGraph::UpdateTreeViewNode(u32 NodeIndex)
 {
     if (NodeIndex == INVALID::ID) {
         return;
@@ -90,7 +90,7 @@ void HierarchyQraph::UpdateTreeViewNode(u32 NodeIndex)
     }
 }
 
-void HierarchyQraph::Update(const FrameData &rFrameData)
+void HierarchyGraph::Update(const FrameData &rFrameData)
 {
     // Удалите старое дерево.
     DestroyViewTree(view);
@@ -106,7 +106,7 @@ void HierarchyQraph::Update(const FrameData &rFrameData)
     }
 }
 
-Quaternion HierarchyQraph::GetWorldRotation(Handle NodeHandle)
+Quaternion HierarchyGraph::GetWorldRotation(Handle NodeHandle)
 {
     if (NodeHandle.IsInvalid()) {
         MERROR("При получении мирового вращения передан некорректный дескриптор. Возвращается единичное вращение.");
@@ -144,7 +144,7 @@ Quaternion HierarchyQraph::GetWorldRotation(Handle NodeHandle)
     return WorldRot;
 }
 
-FVec3 HierarchyQraph::GetWorldPosition(Handle NodeHandle)
+FVec3 HierarchyGraph::GetWorldPosition(Handle NodeHandle)
 {
     if (NodeHandle.IsInvalid()) {
         MERROR("При получении мировых координат передан некорректный дескриптор. Возвращаются нулевые координаты.");
@@ -156,7 +156,7 @@ FVec3 HierarchyQraph::GetWorldPosition(Handle NodeHandle)
     return world.Position();
 }
 
-FVec3 HierarchyQraph::GetWorldScale(Handle NodeHandle)
+FVec3 HierarchyGraph::GetWorldScale(Handle NodeHandle)
 {
     if (NodeHandle.IsInvalid()) {
         MERROR("При получении мирового вращения передан некорректный дескриптор. Возвращается единичный вектор.");
@@ -194,7 +194,7 @@ FVec3 HierarchyQraph::GetWorldScale(Handle NodeHandle)
     return WorldScale;
 }
 
-Handle HierarchyQraph::NodeAcquire(u32 ParentIndex, Handle XformHandle)
+Handle HierarchyGraph::NodeAcquire(u32 ParentIndex, Handle XformHandle)
 {
     for (u32 i = 0; i < NodesAllocated; ++i) {
         if (NodeHandles[i].IsInvalid()) {
@@ -227,7 +227,7 @@ Handle HierarchyQraph::NodeAcquire(u32 ParentIndex, Handle XformHandle)
     return NodeHandles[NewIndex];
 }
 
-void HierarchyQraph::NodeRelease(Handle &NodeHandle, bool ReleaseTransform)
+void HierarchyGraph::NodeRelease(Handle &NodeHandle, bool ReleaseTransform)
 {
     if (NodeHandle.IsInvalid()) {
         MERROR("Предпринята попытка освободить узел с использованием недействительного дескриптора. Действие не выполнено.");
@@ -263,7 +263,7 @@ void HierarchyQraph::NodeRelease(Handle &NodeHandle, bool ReleaseTransform)
     }
 }
 
-void HierarchyQraph::ChildLevelsUpdate(u32 ParentIndex)
+void HierarchyGraph::ChildLevelsUpdate(u32 ParentIndex)
 {
     // Если родитель отсутствует, узел становится корнем. В противном случае он размещается под родителем.
     u32 NewLevel = ParentIndex == INVALID::ID ? 0 : levels[ParentIndex] + 1;
@@ -276,7 +276,7 @@ void HierarchyQraph::ChildLevelsUpdate(u32 ParentIndex)
     }
 }
 
-void HierarchyQraph::EnsureAllocated(u32 NewNodeCount)
+void HierarchyGraph::EnsureAllocated(u32 NewNodeCount)
 {
     if (NodesAllocated <= NewNodeCount) {
         // Выполните перераспределение памяти для всех массивов.
@@ -331,7 +331,7 @@ void HierarchyQraph::EnsureAllocated(u32 NewNodeCount)
     }
 }
 
-void HierarchyQraph::BuildViewTreeNodeChildren(u32 ParentIndex)
+void HierarchyGraph::BuildViewTreeNodeChildren(u32 ParentIndex)
 {
     for (u32 i = 0; i < NodesAllocated; ++i) {
         HierarchyGraphViewNode& parent = view.nodes[ParentIndex];
@@ -353,7 +353,7 @@ void HierarchyQraph::BuildViewTreeNodeChildren(u32 ParentIndex)
     }
 }
 
-void HierarchyQraph::BuildViewTree(HierarchyGraphView &OutView)
+void HierarchyGraph::BuildViewTree(HierarchyGraphView &OutView)
 {
     for (u32 i = 0; i < NodesAllocated; ++i) {
         // Работать только с корневыми узлами.
@@ -388,7 +388,7 @@ static void DestroyViewTreeNode(HierarchyGraphView& view, HierarchyGraphViewNode
     }
 }
 
-void HierarchyQraph::DestroyViewTree(HierarchyGraphView &view)
+void HierarchyGraph::DestroyViewTree(HierarchyGraphView &view)
 {
     if (view.RootIndices) {
         u32 RootCount = view.RootIndices.Length();

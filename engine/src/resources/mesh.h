@@ -4,6 +4,13 @@
 #include "core/identifier.h"
 #include "math/extents.h"
 
+struct MeshConfig {
+    MString ResourceName;
+    u16 GeometryCount;
+    GeometryConfig* gConfigs;
+};
+
+
 struct MAPI Mesh {
     MString name{         };
     MString ResourceName{ };

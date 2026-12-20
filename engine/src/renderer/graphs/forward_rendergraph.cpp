@@ -120,7 +120,7 @@ bool ForwardRendergraph::FramePrepare(FrameData &rFrameData, Camera &CurrentCame
 
         // Skybox pass
         {
-            skyboxPass.skybox = scene.skybox;
+            skyboxPass.skybox = scene.skyboxes;
         }
 
         // Проход для построения карты теней — выполняется только при наличии направленного источника света.
@@ -284,7 +284,7 @@ bool ForwardRendergraph::FramePrepare(FrameData &rFrameData, Camera &CurrentCame
             }
             scenePass.RenderMode = RenderMode;
             // ХАК: пока что используем кубмап скайбокса в качестве текстуры освещенности (irradiance texture).
-            scenePass.IrradianceCubeTexture = scene.skybox->cubemap.texture;
+            scenePass.IrradianceCubeTexture = scene.skyboxes->cubemap.texture;
 
             // Отсечение по пирамиде видимости камеры и подсчет объектов
             Frustum CameraFrustum = Frustum::Create(&CurrentCamera, &CurrentViewport);

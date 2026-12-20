@@ -3,27 +3,13 @@
 #include "core/systems_manager.h"
 #include "renderer/rendering_system.h"
 
-DebugLine3D::DebugLine3D(FVec3 Point0, FVec3 Point1, Transform *parent) 
+DebugLine3D::DebugLine3D(const FVec3& Point0, const FVec3& Point1, Handle parent) 
 :
-id(),
-name(),
-Point0(Point0),
-Point1(Point1),
+id(), name(), Point0(Point0), Point1(Point1),
 colour(FVec4::One()), // Поумолчаню белый цвет
-xform(),
-IsDirty(true),
-VertexCount(),
-vertices(nullptr),
-geometry()
-{
-    if (parent) {
-        xform.SetParent(parent);
-    }
-    
-    // UniqueID = Identifier::AquireNewID(this);
-    // geo.id = INVALID_ID;
-    // geo.generation = INVALID_ID_U16;
-    // geo.internal_id = INVALID_ID;
+xform(), XformParent(parent),
+IsDirty(true), VertexCount(), vertices(nullptr), geometry()
+{   
 }
 
 // DebugLine3D::~DebugLine3D()
@@ -36,25 +22,20 @@ void DebugLine3D::Destroy()
     id = INVALID::ID;
 }
 
-bool DebugLine3D::Create(FVec3 Point0, FVec3 Point1, Transform *parent)
+bool DebugLine3D::Create(const FVec3& Point0, const FVec3& Point1, Handle parent)
 {
     id.Generate();
     this->Point0 = Point0;
     this->Point1 = Point1;
     colour = FVec4::One();
-    xform = Transform();
+    xform = Handle();
+    XformParent = parent;
     IsDirty = true;
     geometry = Geometry();
     if (parent) {
         xform.SetParent(parent);
     }
     return true;
-}
-
-
-void DebugLine3D::SetParent(Transform *parent)
-{
-    xform.SetParent(parent);
 }
 
 void DebugLine3D::SetColour(FVec4 colour)
@@ -70,7 +51,7 @@ void DebugLine3D::SetColour(FVec4 colour)
     
 }
 
-void DebugLine3D::SetPoints(FVec3 Point0, FVec3 Point1)
+void DebugLine3D::SetPoints(const FVec3& Point0, const FVec3& Point1)
 {
     if (geometry.generation != INVALID::U16ID && VertexCount && vertices) {
         this->Point0 = Point0;
@@ -141,11 +122,6 @@ bool DebugLine3D::Unload()
 {
     SystemsManager::GetRenderingSystem()->Unload(&geometry);
 
-    return true;
-}
-
-bool DebugLine3D::Update()
-{
     return true;
 }
 

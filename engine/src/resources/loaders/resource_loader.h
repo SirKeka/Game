@@ -2,7 +2,6 @@
 #include "resources/texture.h"
 #include "resources/material.h"
 #include "resources/font_resource.hpp"
-#include "resources/simple_scene_config.h"
 #include "resources/terrain.h"
 
 struct SceneConfig;

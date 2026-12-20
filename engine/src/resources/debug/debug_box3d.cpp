@@ -2,16 +2,6 @@
 #include "core/systems_manager.h"
 #include "renderer/rendering_system.h"
 
-void DebugBox3D::Destroy()
-{
-    id = INVALID::ID;
-}
-
-void DebugBox3D::SetParent(Transform *parent)
-{
-    xform.SetParent(parent);
-}
-
 void DebugBox3D::SetPoints(FVec4 *points)
 {
     if (points) {
@@ -115,13 +105,19 @@ bool DebugBox3D::Initialize()
     VertexCount = 2 * 12;  // 12 линий, чтобы сделать куб.
     vertices = (ColourVertex3D*)MemorySystem::Allocate(sizeof(ColourVertex3D) * VertexCount, Memory::Array);
 
-    Extents3D extents;
-    extents.min.x = -size.x * 0.5F;
-    extents.min.y = -size.y * 0.5F;
-    extents.min.z = -size.z * 0.5F;
-    extents.max.x = size.x * 0.5F;
-    extents.max.y = size.y * 0.5F;
-    extents.max.z = size.z * 0.5F;
+    Extents3D extents {
+        .min = {
+            .x = -size.x * 0.5F,
+            .y = -size.y * 0.5F,
+            .z = -size.z * 0.5F
+        },
+        .max = {
+            .x = size.x * 0.5F,
+            .y = size.y * 0.5F,
+            .z = size.z * 0.5F
+        }
+    };
+
     RecalculateExtents(extents);
 
     UpdateVertColour();
@@ -163,11 +159,6 @@ bool DebugBox3D::Unload()
 
     id = INVALID::ID;
 
-    return true;
-}
-
-bool DebugBox3D::Update()
-{
     return true;
 }
 

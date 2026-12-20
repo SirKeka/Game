@@ -14,14 +14,15 @@ class MAPI DArray
 {
 // Функции
 public:
-    constexpr DArray(AllocatorType type = AllocatorType::Standart) : data((T*)Alloc(sizeof(Header) + sizeof(T), type)) { }
-    constexpr explicit DArray(u32 capacity, AllocatorType type = AllocatorType::Standart, LinearAllocator* allocator = nullptr) : data((T*)Alloc(sizeof(Header) + (sizeof(T) * capacity), type, allocator)) { }
+    constexpr DArray() : data() {}
+    constexpr DArray(AllocatorType type) : data((T*)Alloc(2, type)) { }
+    constexpr explicit DArray(u32 capacity, AllocatorType type = AllocatorType::Standart, LinearAllocator* allocator = nullptr) : data((T*)Alloc(capacity, type, allocator)) { }
     constexpr explicit DArray(LinearAllocator* allocator) : data() {}
 
     /// @brief Создает массив с заданным числом элементов, заполненный одним определенным значением
     /// @param count количество элементов
     /// @param value значение, которым должны заполнится все элементы
-    constexpr explicit DArray(u32 count, const T& value) : data((T*)Alloc(sizeof(Header) + sizeof(T))) {
+    constexpr explicit DArray(u32 count, const T& value) : data((T*)Alloc(1)) {
         for (u32& size = GetHeader()->size; size < count; size++) { data[size] = value; }
     }
 
@@ -32,7 +33,7 @@ public:
 
         Header* other_header = other.GetHeader();
 
-        data = (T*)Alloc(sizeof(Header) + (sizeof(T) * other_header->size), other_header->type, other_header->allocator);
+        data = (T*)Alloc(other_header->size, other_header->type, other_header->allocator);
 
         u32& size = GetHeader()->size;
         for (; size < other_header->size; size++) { data[size] = other.data[size]; }
@@ -59,7 +60,7 @@ public:
             if (header->size > 0) { Clear(); }
             Resize(da_header->size);
         } else {
-            data = (T*)Alloc(sizeof(Header) + (da_header->size * sizeof(T)), da_header->type, da_header->allocator);
+            data = (T*)Alloc(da_header->size, da_header->type, da_header->allocator);
             header = GetHeader();
         }
 
@@ -142,7 +143,7 @@ public:
             if (CurrentSize == 0) { data = (T*)header->allocator->Allocate(NewSize); } 
             else { header->allocator->Allocate(NewSize - CurrentSize); }
         } else {
-            NewData = (T*)Alloc(NewSize + sizeof(Header), header->type);
+            NewData = (T*)Alloc(NewSize, header->type);
         }
 
         if (!NewData) {
@@ -354,17 +355,18 @@ public:
     constexpr void* Alloc(u64 size, AllocatorType type = AllocatorType::Standart, LinearAllocator* allocator = nullptr) {
         using enum AllocatorType;
         Header* header = nullptr;
+        u64 cap = sizeof(Header) + (sizeof(T) * size);
         if (allocator) {
-            header = (Header*)allocator->Allocate(size);
+            header = (Header*)allocator->Allocate(cap);
             MemorySystem::ZeroMem(header, sizeof(Header));
             header->type = Frame;
             header->allocator = allocator;
         } else {
             if (type == Temp) {
-                header = (Header*)MemorySystem::AllocateTemp(size, true);
+                header = (Header*)MemorySystem::AllocateTemp(cap, true);
                 header->type = Temp;
             } else {
-                header = (Header*)MemorySystem::Allocate(size, Memory::DArray, true);
+                header = (Header*)MemorySystem::Allocate(cap, Memory::DArray, true);
                 header->type = Standart;
             }
         }

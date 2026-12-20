@@ -52,7 +52,7 @@ struct HierarchyGraphView
 // представление об иерархии (например, для редактора), можно предусмотреть 
 // отдельную внешнюю «структуру-представление», доступную только для чтения.
 
-class MAPI HierarchyQraph
+class MAPI HierarchyGraph
 {
 public:
     u32 NodesAllocated;
@@ -76,7 +76,7 @@ public:
     HierarchyGraphView view;
 
     // constexpr HierarchyQraph() : NodesAllocated(), NodeHandles(), ParentIndices(), levels(), DirtyFlags(), XformHandles(), view() {}
-    ~HierarchyQraph() { Destroy(); }
+    ~HierarchyGraph() { Destroy(); }
 
     void Destroy();
 
