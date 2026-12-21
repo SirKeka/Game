@@ -1024,7 +1024,7 @@ bool Console::ExecuteCommand(const MString &command)
     return !HasError;
 }
 
-bool Console::ObjectRegister(const char *ObjectName, void *object, ObjectType type)
+bool Console::ObjectRegister(const MString& ObjectName, void *object, ObjectType type)
 {
     if (!object || !ObjectName) {
         MERROR("Для Console::ObjectRegister требуется корректный указатель на объект и имя объекта (ObjectName).");
@@ -1040,10 +1040,10 @@ bool Console::ObjectRegister(const char *ObjectName, void *object, ObjectType ty
         }
     }
 
-    Object* NewObject = state->RegisteredObjects.PushBack();
-    NewObject->name = ObjectName;
-    NewObject->type = type;
-    NewObject->block = object;
+    Object& NewObject = state->RegisteredObjects.Acquire();
+    NewObject.name = ObjectName;
+    NewObject.type = type;
+    NewObject.block = object;
 
     return true;
 }
@@ -1068,7 +1068,7 @@ bool Console::ObjectUnregister(const char *ObjectName)
     return false;
 }
 
-bool Console::ObjectAddProperty(const char *ObjectName, const char *PropertyName, void *property, ObjectType type)
+bool Console::ObjectAddProperty(const MString &ObjectName, const MString &PropertyName, void *property, ObjectType type)
 {
    if (!property || !ObjectName || !PropertyName) {
         MERROR("Для работы Console::ObjectAddProperty требуются корректный указатель на свойство, а также имя свойства и имя объекта.");
@@ -1092,10 +1092,10 @@ bool Console::ObjectAddProperty(const char *ObjectName, const char *PropertyName
             }
 
             // Создайте новое свойство, которое, по сути, является еще одним объектом.
-            Object* NewObject = obj.properties.PushBack();
-            NewObject->name = PropertyName;
-            NewObject->type = type;
-            NewObject->block = property;
+            Object& NewObject = obj.properties.Acquire();
+            NewObject.name = PropertyName;
+            NewObject.type = type;
+            NewObject.block = property;
 
             return true;
         }

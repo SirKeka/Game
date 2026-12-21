@@ -59,11 +59,11 @@ public:
         STRUCT
     };
 
-    MAPI static bool ObjectRegister(const char* ObjectName, void* object, ObjectType type);
+    MAPI static bool ObjectRegister(const MString& ObjectName, void* object, ObjectType type);
 
     MAPI static bool ObjectUnregister(const char* ObjectName);
 
-    MAPI static bool ObjectAddProperty(const char* ObjectName, const char* PropertyName, void* property, ObjectType type);
+    MAPI static bool ObjectAddProperty(const MString& ObjectName, const MString& PropertyName, void* property, ObjectType type);
 
     MAPI static bool ObjectRemoveProperty(const char* ObjectName, const char* PropertyName);
 

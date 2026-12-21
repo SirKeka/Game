@@ -1,4 +1,5 @@
 #include "scene.h"
+#include "core/console.h"
 #include "core/frame_data.h"
 #include "core/systems_manager.h"
 #include "math/frustrum.h"
@@ -455,29 +456,38 @@ bool Scene::Load()
     // Обновите состояние, чтобы показать, что сцена в данный момент загружается.
     state = ResourceState::Loading;
 
+    // Зарегистрируйтесь в консоли.
+    Console::ObjectRegister   ("Scene", this, Console::ObjectType::UINT32);
+    Console::ObjectAddProperty("Scene", "id", &id, Console::ObjectType::UINT32);
+
+    // Загрузка скайбоксов
     if (skyboxes) {
-        if (skyboxes->InstanceID == INVALID::ID) {
-            if (!skyboxes->Load()) {
+        u32 sCount = skyboxes.Length();
+        for (u32 i = 0; i < sCount; i++) {
+            if (!skyboxes[i].Load()) {
                 MERROR("Не удалось загрузить Skybox.");
-                skyboxes = nullptr;
+            }   
+        }
+    }
+
+    // Загрузка статичных сеток(мешей)
+    if (meshes) {
+        u32 mCount = meshes.Length();
+        for (u32 i = 0; i < mCount; ++i) {
+            if (!meshes[i].Load()) {
+                MERROR("Не удалось загрузить Mesh.");
                 return false;
             }
         }
     }
 
-    const u32 MeshCount = meshes.Length();
-    for (u32 i = 0; i < MeshCount; ++i) {
-        if (!meshes[i].Load()) {
-            MERROR("Не удалось загрузить Mesh.");
-            return false;
-        }
-    }
-
-    const u32 TerrainCount = terrains.Length();
-    for (u32 i = 0; i < TerrainCount; ++i) {
-        if (!terrains[i].Load()) {
-            MERROR("Не удалось загрузить ландшафт.");
-            // return false; // Возвращать false в случае неудачи?
+    // Загрузка ландшафтов
+    if (terrains) {
+        u32 tCount = terrains.Length();
+        for (u32 i = 0; i < tCount; ++i) {
+            if (!terrains[i].Load()) {
+                MERROR("Не удалось загрузить ландшафт.");
+            }
         }
     }
 
@@ -487,23 +497,27 @@ bool Scene::Load()
     }
 
     auto lightSys = (LightSystem*)SystemsManager::GetState(SystemsManager::Light);
-    if (DirLight) {
-        if (!lightSys->AddDirectional(DirLight)) {
-            MWARN("Не удалось добавить направленный свет в систему освещения.");
-        } else {
-            if (DirLight->DebugData) {
-                auto debug = (SceneDebugData*)DirLight->DebugData;
-                if (!debug->line.Load()) {
-                    MERROR("Не удалозь загрузить отладочные линии.");
-                    MemorySystem::Free(DirLight->DebugData, sizeof(SceneDebugData), Memory::Resource);
-                    DirLight->DebugData = nullptr;
+    if (DirLights) {
+        u32 dlCount = DirLights.Length();
+        for (u32 i = 0; i < dlCount; i++) {
+            DirectionalLight& DirLight = DirLights[i];
+            if (!lightSys->AddDirectional(&DirLight)) {
+                MWARN("Не удалось добавить направленный свет в систему освещения.");
+            } else {
+                if (DirLight.DebugData) {
+                    auto debug = (SceneDebugData*)DirLight.DebugData;
+                    if (!debug->line.Load()) {
+                        MERROR("Не удалозь загрузить отладочные линии.");
+                        MemorySystem::Free(DirLight.DebugData, sizeof(SceneDebugData), Memory::Resource);
+                        DirLight.DebugData = nullptr;
+                    }
                 }
             }
-        }
+        }        
     }
 
-    const u32 PointLightCount = PointLights.Length();
-    for (u32 i = 0; i < PointLightCount; ++i) {
+    u32 plCount = PointLights.Length();
+    for (u32 i = 0; i < plCount; ++i) {
         if (!lightSys->AddPoint(&PointLights[i])) {
             MWARN("Не удалось добавить точечный источник света в систему освещения.");
         } else {
@@ -518,7 +532,7 @@ bool Scene::Load()
     }
 
     // Обновите состояние, чтобы показать, что сцена полностью загружена.
-    state = State::Loaded;
+    state = ResourceState::Loaded;
 
     return true;
 }
