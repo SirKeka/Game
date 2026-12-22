@@ -526,7 +526,7 @@ bool Scene::Load()
             if (!debug->box.Load()) {
                 MERROR("Не удалось загрузить отладочное поле.");
                 MemorySystem::Free(PointLights[i].DebugData, sizeof(SceneDebugData), Memory::Resource);
-                PointLights[i].DebugData = 0;
+                PointLights[i].DebugData = nullptr;
             }
         }
     }
@@ -539,82 +539,115 @@ bool Scene::Load()
 
 bool Scene::Unload(bool immediate)
 {
+    // Обновите состояние, чтобы показать, что сцена в данный момент выгружается.
+    state = ResourceState::Unloading;
     if (immediate) {
-        state = State::Unloading;
         ActualUnload();
+        state = ResourceState::Unloaded;
         return true;
     }
 
-    // Обновите состояние, чтобы показать, что сцена в данный момент выгружается.
-    state = State::Unloading;
     return true;
 }
 
 bool Scene::Update(const FrameData &rFrameData)
 {
-    if (state == State::Unloading) {
+    if (state == ResourceState::Unloading) {
         ActualUnload();
+        state = ResourceState::Unloaded;
         return true;
     }
 
-    if (state >= State::Loaded) {
-        // ЗАДАЧА: Обновите направленный свет, если он изменился.
-        if (DirLight && DirLight->DebugData) {
-            auto debug = (SceneDebugData*)DirLight->DebugData;
-            if (debug->line.geometry.generation != INVALID::U16ID) {
-                // Обновите цвет. ПРИМЕЧАНИЕ: выполнение этого в каждом кадре может быть затратным, если нам придется постоянно перезагружать геометрию.
-                // ЗАДАЧА: Возможно, есть другой способ сделать это, например, шейдер, который использует униформу для цвета?
-                debug->line.SetColour(DirLight->data.colour);
-            }
-        }
-
-        // Обновите отладочные блоки точечного света.
-        const u32 PointLightCount = PointLights.Length();
-        for (u32 i = 0; i < PointLightCount; ++i) {
-
-            auto& pLight = PointLights[i];
-
-            if (pLight.DebugData) {
-                auto debug = (SceneDebugData*)pLight.DebugData;
-                if (debug->box.geometry.generation != INVALID::U16ID) {
-            
-                    // Обновите преобразование.
-                    debug->box.xform.SetPosition(pLight.data.position);
-
-                    // Обновите цвет. ПРИМЕЧАНИЕ: выполнение этого в каждом кадре может быть затратным, если нам придется постоянно перезагружать геометрию.
-                    // ЗАДАЧА: Возможно, есть другой способ сделать это, например, шейдер, который использует униформу для цвета?
-                    debug->box.SetColour(pLight.data.colour);
+    if (state >= ResourceState::Loaded) {
+        hierarchy.Update(rFrameData);
+        
+        if (DirLights) {
+            u32 dlCount = DirLights.Length();
+            for (u64 i = 0; i < dlCount; i++) {
+                // ЗАДАЧА: Обновите направленный свет, если он изменился.
+                DirectionalLight& DirLight = DirLights[i];
+                if (DirLight.generation != INVALID::ID && DirLight.DebugData) {
+                    auto debug = (SceneDebugData*)DirLight.DebugData;
+                    if (debug->line.geometry.generation != INVALID::U16ID) {
+                        // Обновите цвет. ПРИМЕЧАНИЕ: выполнение этого в каждом кадре может быть затратным, если нам придется постоянно перезагружать геометрию.
+                        // ЗАДАЧА: Возможно, есть другой способ сделать это, например, шейдер, который использует униформу для цвета?
+                        debug->line.SetColour(DirLight.data.colour);
+                    }
                 }
             }
         }
 
-        // Проверьте сетки, чтобы узнать, есть ли у них отладочные данные. Если нет, добавьте их здесь и инициализируйте/загрузите их.
-        // Это делается здесь, потому что загрузка сеток многопоточная и может быть еще недоступна, даже если объект присутствует в сцене.
-        const u32 MeshCount = meshes.Length();
+        auto XformSys = SystemsManager::GetXformSystem();
+        // Обновите отладочные блоки точечного света.
+        u32 PointLightCount = PointLights.Length();
+        for (u32 i = 0; i < PointLightCount; ++i) {
+            // Обновите позицию точечного источника света (его положение в мировом пространстве) с учётом преобразования узла, которому он принадлежит.
+            SceneAttachment& plAttachment = PointLightAtachments[PointLightAttachmentIndices[i]];
+            Handle XformHandle = hierarchy.XformHandles[plAttachment.HierarchyNodeHandle.HandleIndex];
+
+            Matrix4D world = !XformHandle.IsInvalid() ? 
+            XformSys->GetWorld(XformHandle) 
+            // ЗАДАЧА: пройти по дереву, чтобы попытаться найти узел-предок, у которого есть преобразование (transform).
+            : Matrix4D::MakeIdentity();
+
+            FVec4& plPos = PointLights[i].data.position;
+            // Вычислить мировые координаты точечного источника света.
+            // pLight.data.position *= world;
+            // ЗАДАЧА: метод ниже работает, а тот, что выше — нет. Но почему?
+            // FVec3 pos { pLight.data.position };
+            plPos = FVec4(VectorTransform(plPos, 1.F, world), 1.F);
+
+            // Обновление информации в отладочном окне.
+            if (PointLights[i].DebugData) {
+                auto debug = (SceneDebugData*)PointLights[i].DebugData;
+                if (debug->box.geometry.generation != INVALID::U16ID) {
+            
+                    // Обновите преобразование.
+                    XformSys->SetPosition(debug->box.xform, plPos);
+
+                    // Обновите цвет. ПРИМЕЧАНИЕ: выполнение этого в каждом кадре может быть затратным, если нам придется постоянно перезагружать геометрию.
+                    // ЗАДАЧА: Возможно, есть другой способ сделать это, например, шейдер, который использует униформу для цвета?
+                    debug->box.SetColour(PointLights[i].data.colour);
+                }
+            }
+        }
+
+        // Проверьте сетки, чтобы узнать, есть ли у них отладочные данные. 
+        // Если нет, добавьте их здесь и инициализируйте/загрузите их.
+        // Это делается здесь, потому что загрузка сеток многопоточная 
+        // и может быть еще недоступна, даже если объект присутствует в сцене.
+        u32 MeshCount = meshes.Length();
         for (u32 i = 0; i < MeshCount; ++i) {
             Mesh& mesh = meshes[i];
-            if (mesh.generation == INVALID::U8ID) {
-                continue;
-            }
+            if (mesh.generation == INVALID::U8ID) { continue; }
             if (!mesh.DebugData) {
                 SceneDebugData* debug = new SceneDebugData();
                 mesh.DebugData = debug;
 
-                if (!(debug->box = DebugBox3D(0.2F, nullptr))) {
+                if (!(debug->box = DebugBox3D(0.2F))) { // FVec3(0.2F, 0.2F, 0.2F)
                     MERROR("Не удалось создать отладочный блок для сетки '%s'.", mesh.name.c_str());
                 } else {
-                    debug->box.xform.SetParent(&mesh.transform);
+                    // Найти вложение, чтобы получить дескриптор преобразования (xform handle) и установить его в качестве родительского элемента.
+                    SceneAttachment& attachment = MeshAttachments[i];
+                    Handle XformHamdle = hierarchy.XformHandles[attachment.HierarchyNodeHandle.HandleIndex];
+                    // Поскольку отладочные объекты фактически не добавляются в иерархию и не прикрепляются к другим элементам, 
+                    // необходимо вручную обновлять их преобразование (xform), используя в качестве родительского преобразование узла в мировом пространстве.
+                    XformSys->CalculateLocal(debug->box.xform);
+                    const Matrix4D& local = XformSys->GetLocal(debug->box.xform);
+                    const Matrix4D& ParentWorld = XformSys->GetWorld(XformHamdle);
+                    Matrix4D model = local * ParentWorld;
+                    XformSys->SetWorld(debug->box.xform, model);
 
                     if (!debug->box.Initialize()) {
                         MERROR("Не удалось инициализировать отладочный блок.");
-                        MemorySystem::Free(mesh.DebugData, sizeof(SceneDebugData), Memory::Resource);
+                        delete (SceneDebugData*)mesh.DebugData;
                         mesh.DebugData = nullptr;
                         continue;
                     }
 
                     if (!debug->box.Load()) {
                         MERROR("Не удалось загрузить отладочный блок.");
-                        MemorySystem::Free(mesh.DebugData, sizeof(SceneDebugData), Memory::Resource);
+                        delete (SceneDebugData*)mesh.DebugData;
                         mesh.DebugData = nullptr;
                     }
 

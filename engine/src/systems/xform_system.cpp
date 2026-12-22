@@ -258,7 +258,7 @@ void XformSystem::CalculateLocal(Handle t)
     }
 }
 
-Matrix4D XformSystem::GetLocal(Handle t)
+const Matrix4D& XformSystem::GetLocal(Handle t)
 {
     if (!t.IsInvalid()) {
         u32 index = t.HandleIndex;
@@ -269,7 +269,7 @@ Matrix4D XformSystem::GetLocal(Handle t)
     return Matrix4D::MakeIdentity();
 }
 
-Matrix4D XformSystem::GetWorld(Handle t)
+const Matrix4D& XformSystem::GetWorld(Handle t)
 {
     if (!t.IsInvalid()) {
         return WorldMatrices[t.HandleIndex];
